@@ -3,14 +3,25 @@ import { createHash, randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { listen } from '../server/http'
 import type { Vault } from '../server/profiles'
+import { installMacMenu } from './mac-menu'
 
 let server: Awaited<ReturnType<typeof listen>> | undefined
 let win: BrowserWindow | null
+let quitting = false
 const windows = process.platform === 'win32'
+const mac = process.platform === 'darwin'
 const isolated = !app.isPackaged && process.env.CLOUDDOCK_DESKTOP_DATA
 if (isolated) app.setPath('userData', isolated)
-app.setAppUserModelId('io.clouddock.manager')
+if (windows) app.setAppUserModelId('io.clouddock.manager')
 app.enableSandbox()
+
+function showWindow() {
+  if (!win || win.isDestroyed()) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+  return win
+}
 
 async function credentials(): Promise<Vault | undefined> {
   try {
@@ -24,6 +35,7 @@ async function credentials(): Promise<Vault | undefined> {
 }
 async function start() {
   if (windows) Menu.setApplicationMenu(null)
+  if (mac) installMacMenu(showWindow)
   const secret = randomBytes(32).toString('hex')
   const links = new Set<string>()
   const fingerprint = (href: string) => createHash('sha256').update(href).digest('hex')
@@ -62,7 +74,9 @@ async function start() {
     title: 'CloudDock · 对象存储管理', backgroundColor: '#ffffff',
     icon: join(__dirname, '../assets/icon.png'),
     ...(windows && { titleBarStyle: 'hidden', titleBarOverlay: { color: '#ffffff', symbolColor: '#37435c', height: 57 } }),
+    ...(mac && { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 24 } }),
     webPreferences: {
+      ...(mac && { preload: join(__dirname, 'preload.cjs') }),
       contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
       devTools: !app.isPackaged, session: partition, spellcheck: false
     }
@@ -83,22 +97,43 @@ async function start() {
   win.webContents.on('will-attach-webview', e => e.preventDefault())
   win.once('ready-to-show', () => { if (!isolated || !process.env.CLOUDDOCK_HEADLESS) win?.show() })
   win.on('close', e => {
+    // The renderer owns the queue. Keep it alive when closing the Mac window.
+    if (mac && !quitting) {
+      e.preventDefault()
+      win?.hide()
+      return
+    }
     if (server?.busy() && win) {
+      if (mac) showWindow()
       const choice = dialog.showMessageBoxSync(win, {
         type: 'warning', buttons: ['继续传输', '退出'], defaultId: 0, cancelId: 0,
         message: '仍有传输任务，退出将中断正在传输的文件。'
       })
-      if (choice === 0) e.preventDefault()
+      if (choice === 0) {
+        quitting = false
+        e.preventDefault()
+      }
     }
   })
-  win.on('closed', () => { win = null })
-  await win.loadURL(origin + (windows ? '/?desktop=win' : '/?desktop=1'))
+  win.once('closed', () => {
+    // macOS can finish a show/hide animation after teardown. Electron 44's
+    // visibility listeners would still query the destroyed native window.
+    if (mac && win) {
+      for (const event of ['show', 'hide', 'minimize', 'maximize', 'restore']) win.removeAllListeners(event)
+    }
+    win = null
+  })
+  await win.loadURL(origin + '/?desktop=' + (windows ? 'win' : mac ? 'mac' : '1'))
 }
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus() })
+  app.on('second-instance', showWindow)
+  if (mac) {
+    app.on('activate', showWindow)
+    app.on('before-quit', () => { quitting = true })
+  }
   app.on('window-all-closed', () => app.quit())
   app.on('will-quit', () => server?.close())
   app.whenReady().then(start).catch(error => {

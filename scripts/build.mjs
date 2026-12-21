@@ -1,6 +1,6 @@
 import { build } from 'esbuild'
 await build({
-  entryPoints: { main: 'desktop/main.ts', server: 'server/start.ts' },
+  entryPoints: { main: 'desktop/main.ts', preload: 'desktop/preload.ts', server: 'server/start.ts' },
   platform: 'node',
   packages: 'external',
   bundle: true,

@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test'
 import { existsSync } from 'node:fs'
 
-const chrome = process.platform === 'win32' && existsSync('C:/Program Files/Google/Chrome/Application/chrome.exe')
+const chrome = (process.platform === 'win32' && existsSync('C:/Program Files/Google/Chrome/Application/chrome.exe')) ||
+  (process.platform === 'darwin' && existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'))
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 45000,

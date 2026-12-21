@@ -1,5 +1,6 @@
 .topbar { display: flex; align-items: center; border-bottom: 1px solid var(--line); background: var(--panel); flex: none; height: var(--top); padding-right: 20px; -webkit-app-region: drag }
 :root[data-platform=win] .topbar { padding-right: 155px }
+:root[data-platform=mac] .wordmark { padding-left: 94px; min-width: 248px }
 .wordmark { display: flex; align-items: center; gap: 10px; padding-left: 21px; width: var(--side-width); color: var(--text); flex: none }
 .wordmark img { border-radius: 9px; box-shadow: 0 2px 5px rgb(38 97 220 / .14) }
 .wordmark strong { letter-spacing: -.65px; font: 700 21px/1.2 "Segoe UI Variable Display", "Segoe UI", Arial, sans-serif; letter-spacing: -.7px }

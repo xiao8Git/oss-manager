@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { formatSize, formatTime, leaf, parentOf, type ObjectItem } from '../../shared/model'
 import { call, copyText, message } from '../api'
+import { mac } from '../platform'
 import { objectPath, samePlace, storageName, useRequest } from '../state'
 import { droppedFiles, pickedFiles, type LocalFile } from '../transfers'
 import type { PaneProps } from './Browser'
@@ -101,15 +102,20 @@ export function FilePane(pane: PaneProps) {
       if (document.querySelector('dialog[open],.popup,.picker-menu') ||
           target?.matches('input:not([type=checkbox]),textarea,select,[contenteditable=true]')) return
       const cmd = e.ctrlKey || e.metaKey
+      const macCommand = mac && e.metaKey
       if (e.key === '/' && !cmd) input.current?.focus()
       else if (cmd && e.key.toLowerCase() === 'l') setEditing(true)
       else if (cmd && e.key.toLowerCase() === 'a') setSelected(items.map(x => x.key))
       else if (cmd && e.key.toLowerCase() === 'c' && chosen.length === 1 && !window.getSelection()?.toString()) copyKey(chosen[0])
       else if (e.key === 'Escape') clear()
-      else if (e.key === 'Backspace' || (e.key === 'ArrowUp' && e.altKey)) parent()
-      else if (e.key === 'Enter' && chosen.length === 1 && tag !== 'BUTTON') open(chosen[0])
+      else if ((e.key === 'Backspace' && !cmd) || (e.key === 'ArrowUp' && (e.altKey || macCommand))) parent()
+      else if (macCommand && e.key === 'ArrowDown' && chosen.length === 1) open(chosen[0])
+      else if (e.key === 'Enter' && chosen.length === 1 && tag !== 'BUTTON' && !cmd) {
+        if (mac && !readOnly) show('rename')
+        else open(chosen[0])
+      }
       else if (!readOnly && e.key === 'F2' && chosen.length === 1) show('rename')
-      else if (!readOnly && e.key === 'Delete' && chosen.length) show('remove')
+      else if (!readOnly && (e.key === 'Delete' || (macCommand && e.key === 'Backspace')) && chosen.length) show('remove')
       else if (e.key === 'F5' || (cmd && e.key.toLowerCase() === 'r')) reload()
       else return
       e.preventDefault()
@@ -121,7 +127,7 @@ export function FilePane(pane: PaneProps) {
   function pick(x: ObjectItem, i: number, e: MouseEvent, multi = false) {
     if (e.shiftKey && anchor.current != null) {
       const keys = items.slice(Math.min(anchor.current, i), Math.max(anchor.current, i) + 1).map(x => x.key)
-      setSelected(e.ctrlKey ? [...new Set([...selected, ...keys])] : keys)
+      setSelected(e.ctrlKey || e.metaKey ? [...new Set([...selected, ...keys])] : keys)
     } else {
       const exists = selected.includes(x.key)
       setSelected(multi || e.ctrlKey || e.metaKey ? exists ? selected.filter(k => k !== x.key) : [...selected, x.key] :

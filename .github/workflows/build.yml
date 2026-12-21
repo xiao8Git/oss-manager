@@ -16,9 +16,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows:
-    name: Windows x64 · build and test
-    runs-on: windows-2025
+  desktop:
+    name: ${{ matrix.name }} · build and test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-2025
+            target: win
+            minio: .tools/minio.exe
+            artifact: CloudDock-windows-x64
+            installer: CloudDock-*-win-x64.exe
+          - name: macOS Universal
+            os: macos-26
+            target: mac
+            minio: .tools/minio
+            artifact: CloudDock-macos-universal
+            installer: CloudDock-*-mac-universal.dmg
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
       GO_VERSION: '1.27.5'
@@ -49,7 +65,7 @@ jobs:
         id: minio
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .tools/minio.exe
+          path: ${{ matrix.minio }}
           key: minio-${{ runner.os }}-${{ runner.arch }}-${{ env.GO_VERSION }}-${{ env.MINIO_VERSION }}
 
       - name: Set up Go for MinIO
@@ -63,37 +79,59 @@ jobs:
         if: steps.minio.outputs.cache-hit != 'true'
         env:
           CGO_ENABLED: '0'
-        run: |
-          $env:GOBIN = Join-Path $env:GITHUB_WORKSPACE '.tools'
-          New-Item -ItemType Directory -Path $env:GOBIN -Force | Out-Null
-          go install "github.com/minio/minio@$env:MINIO_VERSION"
+          GOBIN: ${{ github.workspace }}/.tools
+        run: go install github.com/minio/minio@${{ env.MINIO_VERSION }}
 
       - name: Ensure integration tests can start MinIO
-        run: .\.tools\minio.exe --version
+        run: ./${{ matrix.minio }} --version
 
       - name: Run backend and integration tests
         run: npm test
 
-      - name: Package the portable application and source
-        run: npm run package:win
+      - name: Package desktop application and source
+        env:
+          # The universal app needs an ad-hoc signature even on PRs. No certificate or secrets are used.
+          CSC_FOR_PULL_REQUEST: ${{ matrix.target == 'mac' }}
+        run: npm run package:${{ matrix.target }}
 
-      - name: Install Chromium when Chrome is unavailable
+      - name: Verify universal binaries, signature and disk image
+        if: matrix.target == 'mac'
+        working-directory: release
+        run: |
+          app=mac-universal/CloudDock.app
+          for arch in arm64 x86_64; do
+            lipo "$app/Contents/MacOS/CloudDock" -verify_arch "$arch"
+            lipo "$app/Contents/Frameworks/Electron Framework.framework/Electron Framework" -verify_arch "$arch"
+          done
+          codesign --verify --deep --strict "$app"
+          hdiutil verify CloudDock-*-mac-universal.dmg
+          shasum -a 256 -c SHA256SUMS.txt
+
+      - name: Install Chromium when Chrome is unavailable on Windows
+        if: matrix.target == 'win'
         run: |
           if (-not (Test-Path -LiteralPath 'C:\Program Files\Google\Chrome\Application\chrome.exe')) {
             npx playwright install chromium
           }
+
+      - name: Install Chromium when Chrome is unavailable on macOS
+        if: matrix.target == 'mac'
+        run: |
+          if [ ! -x '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' ]; then
+            npx playwright install chromium
+          fi
 
       - name: Test browser and packaged desktop application
         env:
           CLOUDDOCK_PACKAGED: '1'
         run: npm run test:e2e
 
-      - name: Upload portable app, sources and checksums
+      - name: Upload desktop app, sources and checksums
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: CloudDock-windows-x64
+          name: ${{ matrix.artifact }}
           path: |
-            release/CloudDock-*-win-x64.exe
+            release/${{ matrix.installer }}
             release/CloudDock-*-source.zip
             release/SHA256SUMS.txt
           if-no-files-found: error

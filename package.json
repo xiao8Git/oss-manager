@@ -12,8 +12,9 @@
     "build": "npm run typecheck && vite build && node scripts/build.mjs",
     "start": "node dist/server.cjs",
     "desktop": "npm run build && electron .",
-    "package": "npm run build && npm run package:win",
-    "package:win": "electron-builder --win --x64 --publish never && npm run source && node scripts/checksums.mjs",
+    "package": "npm run build && node scripts/package.mjs",
+    "package:win": "node scripts/package.mjs win",
+    "package:mac": "node scripts/package.mjs mac",
     "source": "node scripts/source.mjs",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
@@ -25,7 +26,7 @@
     "appId": "io.clouddock.manager",
     "directories": { "output": "release" },
     "files": [
-      "dist/main.cjs", "dist/ui/**", "assets/icon.png", "assets/samples/**", "package.json",
+      "dist/main.cjs", "dist/preload.cjs", "dist/ui/**", "assets/icon.png", "assets/samples/**", "package.json",
       "!**/node_modules/*/{test,tests,demo,examples}/**"
     ],
     "asar": true,
@@ -35,6 +36,16 @@
       "target": ["portable"],
       "artifactName": "CloudDock-${version}-win-${arch}.${ext}"
     },
+    "mac": {
+      "icon": "dist/icon-mac.png",
+      "category": "public.app-category.utilities",
+      "target": ["dmg"],
+      "artifactName": "CloudDock-${version}-mac-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false
+    },
+    "dmg": { "writeUpdateInfo": false },
     "electronLanguages": ["zh-CN", "zh-TW", "en-US"]
   },
   "dependencies": {

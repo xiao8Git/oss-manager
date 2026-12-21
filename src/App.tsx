@@ -4,6 +4,7 @@ import {
 } from 'lucide-react'
 import { localId, type Place, type Profile, type Startup } from '../shared/model'
 import { call, message } from './api'
+import { mac } from './platform'
 import { initialSettings, samePlace, useLatest, useSaved, type Favorite, type Settings as Prefs, type Tab } from './state'
 import { Btn, Empty, IconButton, Spinner, useToast } from './components/ui'
 import { ConnectionDialog, Connections, ForgetDialog, type EditConnection } from './components/connections'
@@ -66,6 +67,17 @@ function Workspace({ initial }: { initial: Startup }) {
     setFavorites(f => f.filter(p => initial.profiles.some(prof => prof.id === p.profileId)))
   }, [])
   useEffect(() => { setLast(place); setSidebar(false) }, [place])
+  useEffect(() => {
+    if (!mac) return
+    const fromMenu = (event: Event) => {
+      if (document.querySelector('dialog[open]')) return
+      const action = (event as CustomEvent).detail
+      if (action === 'settings' || action === 'help') setPrefDialog(action)
+      if (action === 'connection') setConnection({})
+    }
+    window.addEventListener('clouddock:menu', fromMenu)
+    return () => window.removeEventListener('clouddock:menu', fromMenu)
+  }, [])
   useEffect(() => {
     const query = window.matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {

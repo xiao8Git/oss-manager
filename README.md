@@ -2,19 +2,31 @@
 
 [![Build CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml)
 
-CloudDock 提供 Windows x64 桌面版和本机浏览器版。界面参考 [ossbrowser 2.0](https://help.aliyun.com/zh/oss/user-guide/ossbrowser) 的操作习惯，左侧切换账号、收藏和存储桶，右侧浏览对象，顶部查看连接和传输任务。
+CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携版和本机浏览器版。界面参考 [ossbrowser 2.0](https://help.aliyun.com/zh/oss/user-guide/ossbrowser) 的操作习惯，左侧切换账号、收藏和存储桶，右侧浏览对象，顶部查看连接和传输任务。
 
 ![CloudDock 文件浏览](docs/browser.png)
 
+## 下载安装
+
+登录 GitHub，在 [Build CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml) 中选择包含对应平台的成功构建，从 **Artifacts** 下载并解压。自己从源码打包时，安装文件位于项目的 `release` 目录。
+
+| 系统 | 构建产物 | 安装与启动 |
+| --- | --- | --- |
+| macOS 13 或更高版本 | `CloudDock-macos-universal` | 打开 `CloudDock-1.1.0-mac-universal.dmg`，将 `CloudDock.app` 拖到「应用程序」，推出磁盘映像后从「应用程序」启动。Apple 芯片和 Intel 共用同一个安装包 |
+| Windows x64 | `CloudDock-windows-x64` | 双击 `CloudDock-1.1.0-win-x64.exe`。首次启动会解压到临时目录。便携版未签名，Windows 可能提示发布者未知 |
+
+Mac 版使用本地临时签名（ad hoc），未使用 Developer ID 签名，也未经过 Apple 公证。从网络下载后，macOS 可能阻止首次打开。请先核对来源和下方的 SHA-256 校验值，确认可信后参考 [Apple 的打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。无需关闭系统安全保护。
+
+在 Mac 上，按 `⌘N` 新建连接，按 `⌘,` 打开偏好设置。点红色关闭按钮或按 `⌘W` 会隐藏窗口，传输和本次会话继续保留。点 Dock 图标或选择「窗口 → 显示主窗口」即可恢复。按 `⌘Q` 退出应用并结束会话。有任务正在传输时，应用会先询问是否退出。
+
 ## 第一次使用
 
-1. 登录 GitHub 后，在 [Build CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml) 中选择 `main` 上最近一次成功的构建，从 **Artifacts** 下载 `CloudDock-windows-x64`。解压后双击 `CloudDock-1.1.0-win-x64.exe`。便携版内置运行环境，首次启动会解压到临时目录。本版未签名，Windows 可能提示发布者未知。
-2. 默认打开**本地工作区**。示例文件在本机，可以试用预览、编辑、拖放、复制、重命名和打包下载。这里的修改会保留。没有云账号也可以操作。
-3. 点击右上角**新建连接**，选择服务商，填写连接名称、Region 和访问密钥。建议给不同账号起容易区分的名字，例如“生产只读”和“开发素材”。
-4. 填写该服务的 API Endpoint，或使用界面提示的默认地址。自定义地址只填协议、主机名、端口，不要附带目录、控制台页面或查询参数。优先选用 HTTPS。
-5. 如果账号只能访问特定桶，直接填**指定存储桶**。还可以将起始目录限制为 `assets/images/` 等前缀。使用临时凭证时，在**高级选项**填写 Security Token。
-6. 建议首次勾选**只读模式**，先点**测试连接**，再点**保存并连接**。测试和保存都会核验列桶或列目录权限。不会通过写入文件来试探权限。
-7. 点击左上角当前连接名称切换账号，也可以在**连接管理**中编辑、移除或增加同一服务商的多个连接。移除连接不会删除云端数据。
+1. 默认打开**本地工作区**。示例文件在本机，可以试用预览、编辑、拖放、复制、重命名和打包下载。这里的修改会保留。没有云账号也可以操作。
+2. 点击右上角**新建连接**，选择服务商，填写连接名称、Region 和访问密钥。建议给不同账号起容易区分的名字，例如“生产只读”和“开发素材”。
+3. 填写该服务的 API Endpoint，或使用界面提示的默认地址。自定义地址只填协议、主机名、端口，不要附带目录、控制台页面或查询参数。优先选用 HTTPS。
+4. 如果账号只能访问特定桶，直接填**指定存储桶**。还可以将起始目录限制为 `assets/images/` 等前缀。使用临时凭证时，在**高级选项**填写 Security Token。
+5. 建议首次勾选**只读模式**，先点**测试连接**，再点**保存并连接**。测试和保存都会核验列桶或列目录权限。不会通过写入文件来试探权限。
+6. 点击左上角当前连接名称切换账号，也可以在**连接管理**中编辑、移除或增加同一服务商的多个连接。移除连接不会删除云端数据。
 
 [查看连接管理界面](docs/connections.png) · [查看新建连接表单](docs/add-connection.png) · [查看图片预览](docs/preview.png)
 
@@ -46,7 +58,7 @@ CloudDock 提供 Windows x64 桌面版和本机浏览器版。界面参考 [ossb
 | 操作 | 使用方法 |
 | --- | --- |
 | 浏览 | 单击文件名或双击行。点击面包屑跳转，使用星标收藏常用路径。可切换列表、网格和紧凑模式 |
-| 选择 | 勾选多项，按住 Shift 连选，Ctrl + A 全选本页。排序和全选仅作用于当前页 |
+| 选择 | 勾选多项，按住 Shift 连选，按住 Ctrl（Mac 上为 ⌘）点选多项。排序和全选仅作用于当前页 |
 | 查找 | 搜索对象键的前缀，区分大小写。可选递归列出子目录。搜索起点是当前目录 |
 | 上传 | 拖入文件、文件夹，或从上传按钮选择。保留文件相对路径。空目录可使用“新建文件夹”创建 |
 | 下载 | 单个文件保留原文件名，多个文件或文件夹打包成 ZIP。桌面版弹出系统保存窗口，浏览器版使用浏览器下载 |
@@ -56,7 +68,19 @@ CloudDock 提供 Windows x64 桌面版和本机浏览器版。界面参考 [ossb
 | 权限 | 在桶操作菜单选择“桶 ACL”，或右键单个文件选择“对象 ACL”。检查当前权限后可进入变更确认 |
 | 存储桶 | 点击侧栏“存储桶”标题进入桶列表。未限定单桶的可写连接可以新建桶，删除空桶需输入完整桶名 |
 
-快捷键包括 `Enter` 打开、`Backspace` 返回上级、`/` 搜索、`Ctrl + L` 编辑路径、`F2` 重命名、`F5` 刷新、`Delete` 打开删除确认、`Esc` 取消选择。浏览器可能保留部分系统快捷键。
+### 文件浏览快捷键
+
+| 操作 | macOS 桌面版 | Windows 桌面版 |
+| --- | --- | --- |
+| 打开或预览 | `⌘↓` | `Enter` |
+| 返回上级目录 | `⌘↑` | `Backspace` |
+| 编辑路径 / 全选本页 | `⌘L` / `⌘A` | `Ctrl + L` / `Ctrl + A` |
+| 重命名 | `Return` | `F2` |
+| 刷新列表 | `⌘R` | `F5` |
+| 打开删除确认 | `⌘⌫` | `Delete` |
+| 搜索 / 取消选择 | `/` / `Esc` | `/` / `Esc` |
+
+浏览器可能保留部分系统快捷键。
 
 ## 自定义域名和签名地址
 
@@ -101,7 +125,7 @@ CloudDock 提供 Windows x64 桌面版和本机浏览器版。界面参考 [ossb
 
 ## 数据放在哪里
 
-- 桌面版默认将数据保存在 `%APPDATA%\CloudDock\storage`。本地对象及索引位于 `objects`，收藏、偏好和上次位置保存在 `preferences.json`。这些文件没有应用层加密。单文件版不会把数据保存在 exe 旁边。
+- macOS 桌面版默认将数据保存在 `~/Library/Application Support/CloudDock/storage`，Windows 版保存在 `%APPDATA%\CloudDock\storage`。本地对象及索引位于 `objects`，收藏、偏好和上次位置保存在 `preferences.json`。这些文件没有应用层加密。
 - 访问密钥默认仅在本次服务运行期间使用。桌面版可选“在此设备上记住密钥”，通过 [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) 加密连接配置并写入 `connections.json`。系统保护不可用时无法记住密钥。不要将凭证、临时链接、配置或数据目录提交到仓库。
 - 仅本次会话的连接关闭后需要重新输入密钥。浏览器版的退出指停止本机服务进程，关闭标签页并不会停止该进程。浏览器版默认的本地文件目录为 `~/.clouddock/web`，偏好和路径收藏使用当前浏览器存储。
 - 两种模式均只监听 `127.0.0.1`。桌面版另有随机会话校验。浏览器版面向可信的单用户本机，没有独立账号登录，请勿将端口暴露到网络或部署到共享主机。
@@ -110,18 +134,34 @@ CloudDock 提供 Windows x64 桌面版和本机浏览器版。界面参考 [ossb
 
 [工作流配置](.github/workflows/build.yml) 会在向 `main` 推送、向 `main` 发起或更新拉取请求、推送 `v*` 标签时运行。有仓库写入权限的人也可以在 Actions 页面使用 **Run workflow** 选择分支并手动构建。
 
-工作流在 Windows x64 上安装锁定的依赖，检查类型，编译项目，运行后端与 MinIO 集成测试，打包后再测试浏览器和桌面应用。首次运行会从固定版本的 Go 模块编译 MinIO，后续构建可复用缓存。测试只使用本机临时服务，无需配置云账号或 GitHub Secrets。
+工作流分别在 macOS 和 Windows 上安装锁定的依赖，检查类型，编译项目，运行后端与 MinIO 集成测试，打包后再测试浏览器和桌面应用。macOS 任务还会检查主程序和 Electron 框架是否同时包含 arm64、x86_64，验证签名、DMG 和 SHA-256 校验值。首次运行会从固定版本的 Go 模块编译 MinIO，后续构建可复用缓存。测试只使用本机临时服务，无需配置云账号或 GitHub Secrets。
 
-全部通过后，工作流将便携版、源码 ZIP 和 `SHA256SUMS.txt` 放入同一个构建产物，保留 30 天。推送标签也只生成构建产物，不会自动发布 GitHub Release。下载解压后，可在该目录用 PowerShell 执行 `Get-FileHash -Algorithm SHA256 .\CloudDock-*`，与校验文件中的同名记录核对。
+各平台测试通过后，工作流将对应的 DMG 或 EXE、源码 ZIP 和 `SHA256SUMS.txt` 一起上传，保留 30 天。推送标签也只生成构建产物，不会自动发布 GitHub Release。下载解压后，在解压目录中核对文件。
+
+- macOS 终端执行 `shasum -a 256 -c SHA256SUMS.txt`，两个文件都应显示 `OK`。
+- Windows PowerShell 执行 `Get-FileHash -Algorithm SHA256 .\CloudDock-*`，与校验文件中的同名记录核对。
 
 ## 从源码启动
 
-建议在 Windows x64 使用 Node.js 24 和 npm，项目要求 Node.js 22.12 或更高版本。在项目根目录运行以下命令。
+建议在 macOS 或 Windows x64 使用 Node.js 24 和 npm，项目要求 Node.js 22.12 或更高版本。在项目根目录运行以下命令。
 
-```powershell
+```sh
 npm ci
 npm run desktop
 ```
+
+### 在 Mac 上打包
+
+在已安装 Xcode 或 Command Line Tools 的 Mac 上运行。第一次打包会下载两个架构的 Electron 运行时。
+
+```sh
+npm ci
+npm run package
+```
+
+生成的应用位于 `release/mac-universal/CloudDock.app`，可直接双击运行。安装镜像、源码包和校验文件位于 `release/`。单独运行 `npm run package:mac` 时会使用现有的 `dist`，修改代码后请先重新编译。
+
+### 开发和测试命令
 
 开发浏览器界面时运行 `npm run dev`，访问 [本机应用](http://127.0.0.1:5173)。如需运行构建后的浏览器版，先执行 `npm run build`，再执行 `npm start`。两个命令共用默认端口，请分别运行。可通过 `PORT` 和 `CLOUDDOCK_HOME` 环境变量更换浏览器版端口及数据目录。
 
@@ -130,19 +170,20 @@ npm run desktop
 | `npm run typecheck` | TypeScript 严格检查 |
 | `npm run build` | 编译界面和 Node、Electron 入口到 `dist` |
 | `npm test` | 数据操作、本机 HTTP、SDK 协议与可选的 MinIO 集成测试 |
-| `npm run test:e2e` | 用已构建的界面执行 Playwright 浏览器和 Windows 桌面测试 |
+| `npm run test:e2e` | 用已构建的界面执行 Playwright 浏览器和当前平台的桌面测试 |
 | `npm run verify` | 构建并运行上述两组测试 |
-| `npm run package` | 编译并在 `release` 下生成 Windows x64 便携文件、解包目录、源码 ZIP 和 SHA-256 校验文件 |
+| `npm run package` | 编译并打包当前平台的客户端，生成安装文件、解包目录、源码 ZIP 和 SHA-256 校验文件 |
+| `npm run package:mac` | 在 macOS 使用现有的 `dist` 生成 Universal 应用和 DMG |
 | `npm run package:win` | 使用现有的 `dist` 打包 Windows 版，供工作流在编译和测试后调用 |
 | `npm run source` | 导出源码、依赖锁文件、说明、截图和测试到 ZIP，排除依赖目录、本机数据及可执行文件 |
 
 ### 测试环境
 
-- 项目通过 `.npmrc` 跳过只作为 peer 引入的依赖，避免安装便携版用不到的 Squirrel 工具链。部分 npm 版本执行 `npm ls --all` 时会将 `electron-builder-squirrel-windows` 列为缺失。当前打包目标是 portable，构建和运行均不使用 Squirrel。
-- 浏览器测试默认查找 Windows 常规安装路径的 Chrome。找不到时，可运行 `npx playwright install chromium` 安装测试浏览器。
-- MinIO 测试使用本机临时服务。将 [MinIO 服务端](https://github.com/minio/minio/blob/master/README.md) 可执行文件放到 `.tools/minio.exe` 或设置 `MINIO_EXE`，测试会用随机凭证和临时数据目录启动独立进程。未提供该文件时，依赖 MinIO 的用例会跳过。源码包和客户端都不包含 MinIO 服务端。
-- Windows 桌面集成测试也依赖 MinIO。打包后可执行 `$env:CLOUDDOCK_PACKAGED='1'` 再运行 `npm run test:e2e`，让桌面用例直接使用 `release/win-unpacked/CloudDock.exe`。测试使用独立数据目录。完成后可在当前终端运行 `Remove-Item Env:CLOUDDOCK_PACKAGED` 恢复默认行为。
-- 自动化测试覆盖本机 MinIO、浏览器流程、Windows 桌面加密和重启恢复。自定义域名测试用只读代理转发签名 GET，核对内容和 ETag。ACL 测试用独立的本机 HTTP 服务检查 SDK 发出的请求、越界保护和变更确认，不使用生产凭证或真实云端数据。公有云实际权限、资源池兼容性和域名绑定仍需在对应环境验证。
+- 项目通过 `.npmrc` 跳过只作为 peer 引入的依赖，避免安装便携版用不到的 Squirrel 工具链。部分 npm 版本执行 `npm ls --all` 时会将 `electron-builder-squirrel-windows` 列为缺失。Windows 打包目标是 portable，构建和运行均不使用 Squirrel。
+- 浏览器测试默认查找 macOS 或 Windows 常规安装路径的 Chrome。找不到时，可运行 `npx playwright install chromium` 安装测试浏览器。
+- 将 [MinIO 服务端](https://github.com/minio/minio/blob/master/README.md) 可执行文件放到 macOS 的 `.tools/minio` 或 Windows 的 `.tools/minio.exe`，也可以设置 `MINIO_EXE`。测试会用随机凭证和临时数据目录启动独立进程。未提供时只跳过依赖 MinIO 的用例。源码包和客户端都不包含 MinIO 服务端。
+- 打包后，在 macOS 执行 `CLOUDDOCK_PACKAGED=1 npm run test:e2e` 测试通用版应用。Windows PowerShell 中先执行 `$env:CLOUDDOCK_PACKAGED='1'`，再运行 `npm run test:e2e` 测试 `release/win-unpacked/CloudDock.exe`，完成后运行 `Remove-Item Env:CLOUDDOCK_PACKAGED`。桌面测试使用独立数据目录，Mac 自动化测试使用 Chromium 模拟钥匙串。
+- 自动化测试覆盖本机 MinIO、浏览器流程、macOS 和 Windows 桌面加密和重启恢复。自定义域名测试用只读代理转发签名 GET，核对内容和 ETag。ACL 测试用独立的本机 HTTP 服务检查 SDK 发出的请求、越界保护和变更确认，不使用生产凭证或真实云端数据。公有云实际权限、资源池兼容性和域名绑定仍需在对应环境验证。
 
 ### 项目结构
 

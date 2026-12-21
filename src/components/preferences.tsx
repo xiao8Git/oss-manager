@@ -1,5 +1,6 @@
 import { HardDrive, Keyboard, LockKeyhole, Moon, Sun, Monitor, Settings2, ShieldCheck } from 'lucide-react'
 import type { Settings } from '../state'
+import { mac, pathShortcut } from '../platform'
 import { Btn, CheckBox, Field, Modal, Notice } from './ui'
 import { version } from '../../package.json'
 
@@ -30,9 +31,9 @@ export function Preferences({ settings, update, close, desktop }: {
 
 export function Help({ close }: { close: () => void }) {
   const keys = [
-    ['打开 / 预览', 'Enter'], ['返回上级目录', 'Backspace'], ['搜索前缀', '/'],
-    ['编辑路径', 'Ctrl + L'], ['全选本页', 'Ctrl + A'], ['重命名', 'F2'],
-    ['刷新列表', 'F5'], ['删除所选项', 'Delete'], ['取消选择', 'Esc']
+    ['打开 / 预览', mac ? '⌘↓' : 'Enter'], ['返回上级目录', mac ? '⌘↑' : 'Backspace'], ['搜索前缀', '/'],
+    ['编辑路径', pathShortcut], ['全选本页', mac ? '⌘A' : 'Ctrl + A'], ['重命名', mac ? 'Return' : 'F2'],
+    ['刷新列表', mac ? '⌘R' : 'F5'], ['删除所选项', mac ? '⌘⌫' : 'Delete'], ['取消选择', 'Esc']
   ]
   return <Modal title="使用帮助" width={560} onClose={close} footer={<Btn onClick={close} tone="primary">知道了</Btn>}>
     <div className="stack settings">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Copy, House, Star } from 'lucide-react'
 import { copyText, message } from '../api'
+import { pathShortcut } from '../platform'
 import { objectPath, samePlace } from '../state'
 import type { PaneProps } from './Browser'
 import { IconButton } from './ui'
@@ -42,7 +43,7 @@ export function PathBar({ pane, editing, setEditing, parent }: {
     {editing ? <input className="path-edit" aria-label="编辑路径" ref={ref} value={value}
       onBlur={() => { setEditing(false); setValue(path) }} onChange={e => setValue(e.target.value)}
       onKeyDown={e => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') ref.current?.blur() }}/> :
-    <div className="breadcrumbs scroll" ref={crumb} onClick={() => { setValue(path); setEditing(true) }} title="点击空白处编辑路径（Ctrl + L）">
+    <div className="breadcrumbs scroll" ref={crumb} onClick={() => { setValue(path); setEditing(true) }} title={`点击空白处编辑路径（${pathShortcut}）`}>
       <button className={!segments.length ? 'last' : ''} onClick={e => { e.stopPropagation(); go({ ...place, prefix: profile.prefix }) }}>
         <House size={15}/>{profile.prefix || '全部文件'}
       </button>

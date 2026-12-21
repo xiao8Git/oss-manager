@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing version tag (must match package.json)
+        description: Existing version tag (historical tags allowed for verification)
         required: true
         type: string
       run_id:
@@ -86,8 +86,17 @@ jobs:
             --name CloudDock-macos-universal --name CloudDock-windows-x64
 
       - name: Verify both platforms and assemble release files
+        env:
+          VERIFIED_COMMIT: ${{ steps.source.outputs.commit }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
         run: |
-          node scripts/prepare-release.mjs "$TAG" artifacts publish
+          metadata=package.json
+          if [[ "$VERIFY_ONLY" == true ]]; then
+            # Read data from the verified commit without executing its scripts or installing its dependencies.
+            metadata="$RUNNER_TEMP/tagged-package.json"
+            git show "$VERIFIED_COMMIT:package.json" > "$metadata"
+          fi
+          node scripts/prepare-release.mjs "$TAG" artifacts publish "$metadata"
           (cd publish && shasum -a 256 -c SHA256SUMS.txt)
           npm ci --ignore-scripts --no-audit --no-fund
 

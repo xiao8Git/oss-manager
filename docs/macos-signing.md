@@ -34,12 +34,12 @@ base64 -i "/path/to/AuthKey_XXXXXXXXXX.p8" | pbcopy
 
 ## 三、先验证，再发布
 
-1. 打开 [Publish CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/release.yml)，选择 **Run workflow** 和 `main`。填写与 `package.json` 匹配的版本标签和同一提交上成功的 `main` 构建 ID。构建文件需要仍在 30 天保留期内。
-2. 保持 `verify_only` 勾选。只要配置完整，验证模式也会向 Apple 提交 DMG。它只生成保留 7 天的 `CloudDock-release-*` 构建产物，不会新建或改动 Release。版本仍为 1.1.0 且原文件未过期时，可用标签 `v1.1.0` 和 [构建 ID 50749906199](https://github.com/xiao8Git/oss-manager/actions/runs/50749906199)。
+1. 打开 [Publish CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/release.yml)，选择 **Run workflow** 和 `main`。填写版本标签和同一提交上成功的 `main` 构建 ID。构建文件需要仍在 30 天保留期内。
+2. 保持 `verify_only` 勾选。验证模式使用当前工作流和标签对应提交的版本信息，因此 `main` 升级后仍可验证旧标签。例如，原文件未过期时可用标签 `v1.1.0` 和 [构建 ID 50749906199](https://github.com/xiao8Git/oss-manager/actions/runs/50749906199)。配置完整后会向 Apple 提交 DMG，生成保留 7 天的 `CloudDock-release-*` 构建产物，不会新建或改动 Release。
 3. 查看任务摘要。确认显示 Developer ID 签名、Apple 公证、票据和 Gatekeeper 检查均通过。单独看到工作流成功不能证明已公证，未配置时摘要会明确标出临时签名。
 4. 正式发布时更新版本、提交并推送对应的 `v*` 标签，见 [发布新版本](../README.md#发布新版本)。已发布的版本不会自动替换。原始 Actions 测试包仍为临时签名，最终安装包以 Releases 中的 DMG 为准。
 
-签名任务会先校验两个平台的原始产物，在一次性钥匙串中导入证书，开启 Hardened Runtime，签名 Electron 内嵌组件、应用和磁盘映像。按 [Apple 分发指南](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)，只提交最外层 DMG。Apple 返回 `Accepted` 后，任务会附加并验证公证票据、检查 Gatekeeper、重新生成校验值。写入 Releases 的任务独立运行，不接收 Apple 私钥。
+签名任务会先校验两个平台的原始产物，在一次性钥匙串中导入证书，将它加入运行器的钥匙串搜索列表，并用 `codesign --dryrun` 确认私钥可用。通过后开启 Hardened Runtime，签名 Electron 内嵌组件、应用和磁盘映像，再恢复原搜索列表。按 [Apple 分发指南](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)，只提交最外层 DMG。Apple 返回 `Accepted` 后，任务会附加并验证公证票据、检查 Gatekeeper、重新生成校验值。写入 Releases 的任务独立运行，不接收 Apple 私钥。
 
 如需在本机复核，下载正式 DMG 和同版 `SHA256SUMS.txt`，在下载目录中执行以下命令，确保通配符只匹配目标文件。
 

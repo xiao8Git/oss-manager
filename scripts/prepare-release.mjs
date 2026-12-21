@@ -3,16 +3,17 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { manifest, outputNames } from './checksums.mjs'
 
-export async function prepareRelease(tag, artifacts, output) {
-  const { version } = JSON.parse(await readFile('package.json', 'utf8'))
+export async function prepareRelease(tag, artifacts, output, metadata = 'package.json') {
+  const { version, productName } = JSON.parse(await readFile(metadata, 'utf8'))
+  if (productName !== 'CloudDock') throw new Error('Unexpected product in release metadata')
   if (tag !== 'v' + version || !/^v\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(tag)) {
     throw new Error('Expected a version tag matching package.json: v' + version)
   }
 
   const mac = join(artifacts, 'CloudDock-macos-universal')
   const win = join(artifacts, 'CloudDock-windows-x64')
-  const macFiles = await outputNames('mac')
-  const winFiles = await outputNames('win')
+  const macFiles = await outputNames('mac', metadata)
+  const winFiles = await outputNames('win', metadata)
   for (const [dir, names] of [[mac, macFiles], [win, winFiles]]) {
     const recorded = await readFile(join(dir, 'SHA256SUMS.txt'), 'utf8')
     if (await manifest(dir, names) !== recorded.replaceAll('\r\n', '\n')) {

@@ -33,6 +33,15 @@ volume="$work/volume"
 app="$volume/CloudDock.app"
 signed="$work/CloudDock.dmg"
 mounted=false
+keychain_active=false
+search_list=("$keychain")
+close_keychain() {
+  if [[ "$keychain_active" == true ]]; then
+    security list-keychains -d user -s "${search_list[@]:1}"
+    keychain_active=false
+  fi
+  if [[ -f "$keychain" ]]; then security delete-keychain "$keychain"; fi
+}
 attach() {
   hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$1"
   mounted=true
@@ -42,7 +51,7 @@ detach() {
   mounted=false
 }
 cleanup() {
-  if [[ -f "$keychain" ]]; then security delete-keychain "$keychain" || true; fi
+  close_keychain || echo "::warning::Could not clean up the temporary keychain"
   if [[ "$mounted" == true ]]; then hdiutil detach -quiet "$mount" || return 1; fi
   rm -rf "$work"
 }
@@ -64,7 +73,15 @@ version=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Inf
 printf '%s' "$MAC_CERTIFICATE_P12_BASE64" | base64 -D > "$work/cert.p12"
 unset MAC_CERTIFICATE_P12_BASE64
 password=$(openssl rand -hex 32)
+# A successful lookup by file alone does not make an identity available to codesign.
+# Preserve the runner's search list (including paths with spaces) for chain resolution.
+original=$(security list-keychains -d user)
+while IFS= read -r entry; do
+  if [[ "$entry" =~ \"(.*)\" ]]; then search_list+=("${BASH_REMATCH[1]}"); fi
+done <<< "$original"
 security create-keychain -p "$password" "$keychain"
+keychain_active=true
+security list-keychains -d user -s "${search_list[@]}"
 security set-keychain-settings -lut 3600 "$keychain"
 security unlock-keychain -p "$password" "$keychain"
 security import "$work/cert.p12" -k "$keychain" -P "$MAC_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
@@ -74,8 +91,14 @@ security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keycha
 unset password
 identity=$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application: / { print $2 }')
 [[ "$identity" =~ ^[[:xdigit:]]{40}$ ]] || fail "Expected one valid Developer ID Application identity with its private key"
+security find-identity -v -p codesigning | awk -v id="$identity" '$2 == id { found=1 } END { exit !found }' ||
+  fail "Developer ID Application is not visible in the user keychain search list"
 
-TMPDIR="$work" node scripts/sign-electron.mjs "$app" "$identity" "$keychain"
+# Select the exact imported fingerprint throughout, using codesign's normal search path.
+codesign --dryrun --force --timestamp=none --sign "$identity" "$app/Contents/MacOS/CloudDock" ||
+  fail "codesign cannot use the imported Developer ID private key"
+echo "Developer ID Application signing preflight passed"
+node scripts/sign-electron.mjs "$app" "$identity"
 codesign --verify --deep --strict --all-architectures "$app"
 details=$(codesign --display --verbose=4 "$app" 2>&1)
 [[ "$details" == *"Authority=Developer ID Application:"* && "$details" == *"(runtime)"* && "$details" == *"Timestamp="* ]] ||
@@ -84,9 +107,10 @@ details=$(codesign --display --verbose=4 "$app" 2>&1)
 # Keep the original Finder layout. Only the outermost distributed container is notarized.
 hdiutil create -quiet -srcfolder "$volume" -volname "CloudDock $version-universal" \
   -fs HFS+ -format UDZO -imagekey zlib-level=9 "$signed"
-codesign --sign "$identity" --keychain "$keychain" --timestamp --identifier io.clouddock.manager.dmg "$signed"
-security delete-keychain "$keychain"
+codesign --sign "$identity" --timestamp --identifier io.clouddock.manager.dmg "$signed"
+close_keychain
 codesign --verify --strict "$signed"
+echo "Developer ID signatures verified. Submitting the DMG to Apple."
 
 printf '%s' "$APPLE_API_KEY_P8_BASE64" | base64 -D > "$work/AuthKey.p8"
 unset APPLE_API_KEY_P8_BASE64

@@ -8,14 +8,16 @@ import { prepareRelease } from '../scripts/prepare-release.mjs'
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 const tag = 'v' + version
-const base = 'CloudDock-' + version
-const dmg = base + '-mac-universal.dmg'
-const exe = base + '-win-x64.exe'
-const source = base + '-source.zip'
+function filesFor(version) {
+  const base = 'CloudDock-' + version
+  return { dmg: base + '-mac-universal.dmg', exe: base + '-win-x64.exe', source: base + '-source.zip' }
+}
+const { dmg, exe, source } = filesFor(version)
 const sums = 'SHA256SUMS.txt'
 const checksum = (name, data) => createHash('sha256').update(data).digest('hex') + '  ' + name + '\n'
 
-async function fixture(t) {
+async function fixture(t, buildVersion = version) {
+  const { dmg, exe, source } = filesFor(buildVersion)
   const root = await mkdtemp(join(tmpdir(), 'clouddock-release-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const mac = join(root, 'CloudDock-macos-universal')
@@ -47,4 +49,16 @@ test('发布 · 版本不匹配、安装包损坏或缺失时禁止发布', asyn
   await rm(join(mac, dmg))
   await assert.rejects(prepareRelease(tag, root, out), { code: 'ENOENT' })
   await assert.rejects(readdir(out), { code: 'ENOENT' })
+})
+
+test('发布 · 验证旧标签使用对应提交的版本，默认仍要求当前版本', async t => {
+  const previous = '1.1.0'
+  const { root, out } = await fixture(t, previous)
+  const metadata = join(root, 'tagged-package.json')
+  const olderTag = 'v' + previous
+  await writeFile(metadata, JSON.stringify({ productName: 'CloudDock', version: previous }))
+  await assert.rejects(prepareRelease(olderTag, root, out), /version tag/)
+  await assert.rejects(prepareRelease(tag, root, out, metadata), /version tag/)
+  await prepareRelease(olderTag, root, out, metadata)
+  assert.deepEqual((await readdir(out)).sort(), [...Object.values(filesFor(previous)), sums].sort())
 })

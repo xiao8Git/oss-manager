@@ -4,10 +4,10 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export async function outputNames(target) {
+export async function outputNames(target, metadata = 'package.json') {
   if (target !== 'mac' && target !== 'win') throw new Error('Unsupported target: ' + target)
   const artifact = target === 'mac' ? 'mac-universal.dmg' : 'win-x64.exe'
-  const { productName, version } = JSON.parse(await readFile('package.json', 'utf8'))
+  const { productName, version } = JSON.parse(await readFile(metadata, 'utf8'))
   return [artifact, 'source.zip'].map(suffix => [productName, version, suffix].join('-'))
 }
 

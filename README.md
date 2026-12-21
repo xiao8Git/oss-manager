@@ -194,7 +194,7 @@ git push origin v1.2.0
 
 两个平台的构建和测试都成功后，[发布工作流](.github/workflows/release.yml) 会核对标签、提交和文件哈希，上传 DMG、EXE、一份源码 ZIP 和统一的 `SHA256SUMS.txt`。带注释的标签使用标签说明作为发布说明，轻量标签使用 GitHub 自动生成的说明。带预发布后缀的标签（如 `v1.2.0-rc.1`）会标记为预发布。已有的 Release 不会被覆盖。
 
-如需复用已有构建，在 **Actions → Publish CloudDock → Run workflow** 选择 `main`，填写版本标签和构建页面网址中 `runs/` 后的数字 ID。该入口只接受本仓库 `main` 推送触发并已成功的 Build CloudDock 构建，要求标签指向该次构建的提交，且版本与当前 `package.json` 一致。默认勾选 `verify_only` 仅验证并保留待发布文件，不改动 Releases。手动正式发布时，取消勾选并使用尚未发布的标签。
+如需复用已有构建，在 **Actions → Publish CloudDock → Run workflow** 选择 `main`，填写版本标签和构建页面网址中 `runs/` 后的数字 ID。该入口只接受本仓库 `main` 推送触发并已成功的 Build CloudDock 构建，要求标签指向该次构建的提交。默认勾选 `verify_only`，按标签对应提交的 `package.json` 验证历史安装包，不改动 Releases。手动正式发布时，取消勾选并使用与当前版本一致、尚未发布的标签。
 
 ### Mac 签名和 Apple 公证
 

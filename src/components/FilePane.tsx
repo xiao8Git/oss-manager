@@ -60,6 +60,8 @@ export function FilePane(pane: PaneProps) {
   const cursor = cursors.at(-1)
   const listing = useRequest(signal => call('list', { ...place, search, recursive, limit: settings.page, cursor }, signal),
     [search, recursive, settings.page, cursor, version, profile])
+  const next = listing.data?.next
+  const repeated = !!next && cursors.includes(next)
   const items = useMemo(() => sorted(listing.data?.objects || [], sort, desc), [listing.data, sort, desc])
   const selectedKeys = useMemo(() => new Set(selected), [selected])
   const chosen = items.filter(x => selectedKeys.has(x.key))
@@ -233,7 +235,8 @@ export function FilePane(pane: PaneProps) {
       <div className="row file-tools">
         <div className={'input-icon search-files' + (recursive ? ' filtered' : '')}>
           <Search size={16}/><input ref={input} value={query} aria-label="按前缀搜索文件"
-            placeholder={recursive ? '递归搜索前缀' : '搜索文件前缀'} onChange={e => setQuery(e.target.value)}
+            placeholder={recursive ? '递归搜索文件名' : '搜索文件前缀'} onChange={e => setQuery(e.target.value)}
+            title={recursive ? '匹配子目录中的文件名前缀。含 / 时按相对路径前缀搜索。' : '按当前目录中的名称前缀搜索'}
             onKeyDown={e => {
               if (e.key === 'Escape') { setQuery(''); input.current?.blur() }
               if (e.key === 'Enter') { setSearch(query); setCursors([]) }
@@ -267,9 +270,13 @@ export function FilePane(pane: PaneProps) {
         </>}
       </div>
       <div className="file-body scroll" ref={scroll} onClick={e => { if (e.target === e.currentTarget) clear() }}>
-        {listing.loading ? <Spinner label="正在加载文件…"/> :
-          listing.error ? <Empty title="文件列表加载失败" description={listing.error} icon={CircleAlert}><Btn onClick={reload}>重新加载</Btn></Empty> :
-          !items.length ? search ? <Empty title="没有找到匹配的文件" icon={FileSearch} description="搜索从名称开头匹配，请检查前缀和大小写。">
+        {listing.loading ? recursive && search && !search.includes('/') ?
+          <Empty title="正在搜索子目录…" icon={FileSearch} description="正在逐页查找文件名前缀，大目录可能需要较长时间。">
+            <Btn onClick={() => { setQuery(''); setSearch(''); setCursors([]) }}>停止搜索</Btn>
+          </Empty> : <Spinner label="正在加载文件…"/> :
+          listing.error ? <Empty title="文件列表加载失败" description={listing.error} icon={CircleAlert}><Btn onClick={refresh}>重试本页</Btn></Empty> :
+          !items.length ? search ? <Empty title={next ? '本页没有匹配的文件' : '没有找到匹配的文件'} icon={FileSearch}
+            description={next ? '请继续查看下一页。' : '搜索从名称开头匹配，请检查前缀和大小写。'}>
             <Btn onClick={() => setQuery('')}>清空搜索</Btn></Empty> :
             <Empty title={listing.data?.next ? '本页没有可见文件' : '此目录为空'} description={readOnly ? '此连接已开启只读模式' : '将文件或文件夹拖到此处上传'}>
               {!readOnly && <Btn tone="flat" icon={ArrowUpFromLine} onClick={() => setFiles([])}>选择文件</Btn>}
@@ -315,14 +322,16 @@ export function FilePane(pane: PaneProps) {
       {chosen.length ? <><b>已选择 {chosen.length} 项</b><Btn tone="link" onClick={clear}>取消选择</Btn></> :
         <><span>本页 {dirs} 个文件夹，{items.length - dirs} 个文件</span><span className="middle-dot">·</span><span>{formatSize(bytes)}</span></>}
       <span className="spacer"/>
-      <select aria-label="每页显示数量" value={settings.page} onChange={e => update({ page: Number(e.target.value) })}>
+      {repeated && <span role="alert" className="danger-text">分页标记重复，请刷新</span>}
+      <select aria-label="每页显示数量" value={settings.page} onChange={e => { setCursors([]); update({ page: Number(e.target.value) }) }}>
         {[20, 50, 100, 200, 500, 1000].map(n => <option key={n} value={n}>{n} 条 / 页</option>)}
       </select>
       <div className="pagination">
-        <IconButton label="上一页" icon={ChevronLeft} disabled={!cursor || listing.loading} onClick={() => setCursors(c => c.slice(0, -1))}/>
-        <span>{cursors.length + 1}</span>
-        <IconButton label="下一页" icon={ChevronRight} disabled={!listing.data?.next || listing.loading}
-          onClick={() => setCursors(c => [...c, listing.data!.next!])}/>
+        <button type="button" className="icon-btn" aria-label="上一页" disabled={!cursor || listing.loading}
+          onClick={() => setCursors(c => c.slice(0, -1))}><ChevronLeft size={16}/><span>上一页</span></button>
+        <span aria-current="page">{cursors.length + 1}</span>
+        <button type="button" className="icon-btn" aria-label="下一页" disabled={!next || repeated || listing.loading}
+          onClick={() => next && setCursors(c => [...c, next])}><span>下一页</span><ChevronRight size={16}/></button>
       </div>
     </div>
     {action && <ObjectDialog {...action} {...{ place, profiles, profile, bucket, notify, changed, download }}

@@ -90,7 +90,9 @@ export async function listen(options: HttpOptions) {
           return send(res, 200, { ok: true })
         }
         const input = await jsonBody(req)
-        const result = await app.invoke(method as Method, input ?? undefined)
+        const cancel = method === 'list' ? new AbortController() : undefined
+        if (cancel) res.once('close', () => { if (!res.writableEnded) cancel.abort() })
+        const result = await app.invoke(method as Method, input ?? undefined, cancel?.signal)
         return send(res, 200, { result })
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: '无效请求。' })

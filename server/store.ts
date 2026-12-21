@@ -5,6 +5,9 @@ import type { AclChange, AclData, AclTarget } from '../shared/acl'
 
 export interface Query {
   prefix: string
+  /** Hide the current folder marker while counting visible entries in the browser. */
+  excludeKey?: string
+  signal?: AbortSignal
   cursor?: string
   limit: number
   recursive: boolean

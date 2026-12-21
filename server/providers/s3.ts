@@ -14,6 +14,7 @@ import { folder, type AccessDomain, type Bucket, type Page } from '../../shared/
 import { providers } from '../../shared/providers'
 import type { AclChange, AclData, AclTarget } from '../../shared/acl'
 import { grantAcl, groupUri } from './grants'
+import { listOos, type ListBatch } from './oos-list'
 import { CloudStore, cleanEtag, isoDate, nextMarker, UserError, InvalidListing, type Store, type Query, type Multipart } from '../store'
 
 export class S3Store extends CloudStore implements Store {
@@ -71,21 +72,43 @@ export class S3Store extends CloudStore implements Store {
     await this.client(Bucket).send(new DeleteBucketCommand({ Bucket }))
   }
   async list(Bucket: string, q: Query): Promise<Page> {
-    const params = { Bucket, Prefix: q.prefix, Delimiter: q.recursive ? undefined : '/', MaxKeys: q.limit }
+    const oos = this.config.provider === 'ctyun'
+    const read = (limit: number, cursor?: string, startAfter?: string) =>
+      this.listBatch(Bucket, q, limit, cursor, startAfter)
+    if (oos) return listOos(q, this.config.listV1, read)
+    const { objects, truncated, marker } = await read(q.limit, q.cursor)
+    return { objects, next: nextMarker(truncated, marker, this.config.listV1 ? objects.map(x => x.key).sort().at(-1) : undefined) }
+  }
+  private async listBatch(Bucket: string, q: Query, MaxKeys: number, cursor?: string, StartAfter?: string): Promise<ListBatch> {
+    const oos = this.config.provider === 'ctyun'
+    const params = { Bucket, Prefix: q.prefix, Delimiter: q.recursive ? undefined : '/', MaxKeys,
+      ...(oos && { EncodingType: 'url' as const }) }
     const client = this.client(Bucket)
     const result = this.config.listV1
-      ? await client.send(new ListObjectsCommand({ ...params, Marker: q.cursor }))
-      : await client.send(new ListObjectsV2Command({ ...params, ContinuationToken: q.cursor }))
+      ? await client.send(new ListObjectsCommand({ ...params, Marker: cursor }), { abortSignal: q.signal })
+      : await client.send(new ListObjectsV2Command({ ...params, ContinuationToken: cursor, StartAfter }), { abortSignal: q.signal })
     if (!result.Name && result.IsTruncated == null && !result.Contents && !result.CommonPrefixes) throw new InvalidListing()
+    // The SDK returns URL-encoded XML fields unchanged. Decode once, only when
+    // the server advertises it. V2 tokens are deliberately left untouched.
+    const decode = (value?: string) => {
+      if (!value) throw new InvalidListing()
+      if (!oos || result.EncodingType?.toLowerCase() !== 'url') return value
+      try { return decodeURIComponent(value.replace(/\+/g, ' ')) }
+      catch { throw new UserError('天翼云返回了无效的对象名称或分页标记编码。') }
+    }
     const objects = [
-      ...(result.CommonPrefixes || []).map(x => folder(x.Prefix!)),
-      ...(result.Contents || []).map(x => ({
-        key: x.Key!, size: Number(x.Size || 0), etag: cleanEtag(x.ETag), modified: isoDate(x.LastModified),
-        folder: x.Key!.endsWith('/'), storageClass: x.StorageClass || 'STANDARD'
-      }))
+      ...(result.CommonPrefixes || []).map(x => folder(decode(x.Prefix))),
+      ...(result.Contents || []).map(x => {
+        const key = decode(x.Key)
+        return {
+          key, size: Number(x.Size || 0), etag: cleanEtag(x.ETag), modified: isoDate(x.LastModified),
+          folder: key.endsWith('/'), storageClass: x.StorageClass || 'STANDARD'
+        }
+      })
     ]
-    const marker = 'NextContinuationToken' in result ? result.NextContinuationToken : 'NextMarker' in result ? result.NextMarker : undefined
-    return { objects, next: nextMarker(result.IsTruncated, marker, this.config.listV1 ? objects.map(x => x.key).sort().at(-1) : undefined) }
+    const marker = 'NextContinuationToken' in result ? result.NextContinuationToken :
+      'NextMarker' in result && result.NextMarker ? decode(result.NextMarker) : undefined
+    return { objects, truncated: result.IsTruncated, marker, maxKeys: result.MaxKeys }
   }
   async head(Bucket: string, Key: string) {
     const x = await this.client(Bucket).send(new HeadObjectCommand({ Bucket, Key }))

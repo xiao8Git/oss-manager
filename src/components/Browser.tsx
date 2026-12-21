@@ -14,6 +14,7 @@ import { Btn, Empty, Field, IconButton, Menu, Modal, Notice, Spinner, type MenuI
 import { FilePane } from './FilePane'
 import { DomainDialog } from './domains'
 import { AclDialog } from './acl'
+import { useFolders } from '../folders'
 
 export type BrowserProps = {
   place: Place; profile: Profile; profiles: Profile[]; favorites: Place[]; favorite: (p: Place) => void
@@ -41,26 +42,33 @@ function Tree({ root, browse, depth = 0 }: { root: Place; browse: BrowserProps; 
     setExpandedKeys(previous => Object.fromEntries(Object.entries(previous).filter(([key, open]) =>
       open || !place.prefix.startsWith(key))))
   }, [place.prefix])
-  const listing = useRequest(signal => call('list', { ...root, limit: 100 }, signal), [root.bucket, root.prefix, version])
-  if (depth >= 12 || !listing.data) return null
-  const folders = listing.data.objects.filter(o => o.folder)
-  return <div className="tree-nodes">{folders.slice(0, 25).map(o => {
-    const child = { ...root, prefix: o.key }
-    const inPath = sameBucket(root, place) && place.prefix.startsWith(o.key)
-    const expanded = expandedKeys[o.key] ?? inPath
-    return <div key={o.key}>
-      <button type="button" title={o.key} className={'tree-row' + (samePlace(child, place) ? ' selected' : '')}
+  const listing = useFolders(root, version, Math.max(200, browse.settings.page))
+  const folders = [...listing.keys]
+  if (listing.next && sameBucket(root, place) && place.prefix.startsWith(root.prefix)) {
+    const end = place.prefix.indexOf('/', root.prefix.length)
+    const activeFolder = place.prefix.slice(0, end + 1)
+    if (activeFolder && !folders.includes(activeFolder)) folders.unshift(activeFolder)
+  }
+  if (!folders.length && !listing.loading && !listing.next && !listing.error) return null
+  return <div className={'tree-nodes' + (depth >= 5 ? ' deep' : '')}>{folders.map(key => {
+    const child = { ...root, prefix: key }
+    const inPath = sameBucket(root, place) && place.prefix.startsWith(key)
+    const expanded = expandedKeys[key] ?? inPath
+    return <div key={key}>
+      <button type="button" title={key} className={'tree-row' + (samePlace(child, place) ? ' selected' : '')}
         onClick={() => go(child)}>
         <span className="tree-chevron" title={expanded ? '收起目录' : '展开目录'} onClick={e => {
           e.stopPropagation()
-          setExpandedKeys(v => ({ ...v, [o.key]: !expanded }))
+          setExpandedKeys(v => ({ ...v, [key]: !expanded }))
         }}>{expanded ? <ChevronDown size={13}/> : <ChevronRight size={13}/>}</span>
-        <Folder size={15} strokeWidth={1.7}/><span className="ellipsis">{leaf(o.key)}</span>
+        <Folder size={15} strokeWidth={1.7}/><span className="ellipsis">{leaf(key)}</span>
       </button>
       {expanded && <Tree root={child} browse={browse} depth={depth + 1}/>}
     </div>
   })}
-  {(listing.data.next || folders.length > 25) && <button className="tree-more" onClick={() => go(root)}>在文件列表中查看</button>}
+  {listing.loading ? <span className="tree-more">正在查找文件夹…</span> :
+    (listing.next || listing.error) && <button className="tree-more" title={listing.error} onClick={listing.more}>
+      {listing.error ? '目录加载失败，重试' : '加载更多文件夹'}</button>}
   </div>
 }
 

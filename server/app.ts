@@ -17,7 +17,7 @@ export type AppOptions = {
   setDark?: (dark: boolean) => void
   onObjectLink?: (url: string) => void
 }
-type Handlers = { [K in Method]: (input: Args<K>) => Promise<Result<K>> | Result<K> }
+type Handlers = { [K in Method]: (input: Args<K>, signal?: AbortSignal) => Promise<Result<K>> | Result<K> }
 export async function createApp(opts: AppOptions) {
   const profiles = new Profiles(opts.root, opts.samples, opts.vault)
   await profiles.load()
@@ -62,7 +62,7 @@ export async function createApp(opts: AppOptions) {
     setAcl: x => acls.apply(x),
     createBucket: x => objects.createBucket(x),
     deleteBucket: x => objects.deleteBucket(x),
-    list: x => objects.list(x),
+    list: (x, signal) => objects.list(x, signal),
     mkdir: x => objects.mkdir(x),
     head: x => objects.head(x),
     preview: x => objects.preview(x),
@@ -76,10 +76,10 @@ export async function createApp(opts: AppOptions) {
     cancel: x => transfers.cancel(x.id),
     jobs: x => transfers.status(x.ids)
   }
-  async function invoke<K extends Method>(method: K, value: unknown): Promise<Result<K>> {
+  async function invoke<K extends Method>(method: K, value: unknown, signal?: AbortSignal): Promise<Result<K>> {
     if (!Object.hasOwn(handlers, method)) throw new UserError('未知操作。')
     const input = validate(schemas[method], value)
-    return await handlers[method](input)
+    return await handlers[method](input, signal)
   }
   return {
     invoke, transfers,

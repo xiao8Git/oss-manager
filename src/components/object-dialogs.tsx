@@ -9,6 +9,7 @@ import { ItemIcon } from './icons'
 import { Btn, Empty, Field, IconButton, Modal, Notice, Spinner } from './ui'
 
 import { AclDialog } from './acl'
+import { useFolders } from '../folders'
 
 export type ObjectAction = 'mkdir' | 'rename' | 'remove' | 'copy' | 'move' | 'info' | 'preview' | 'share' | 'address' | 'acl'
 export type ActionState = { kind: ObjectAction; items: ObjectItem[] }
@@ -166,17 +167,12 @@ function DestinationDialog(props: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [marker, setMarker] = useState<string>()
   const [batch, setBatch] = useState('')
   const bucket = dest.bucket || buckets.data?.[0]?.name || ''
-  const { data, loading, error: loadError } = useRequest(signal => bucket ?
-    call('list', { ...dest, bucket, limit: 200, cursor: marker }, signal) : Promise.resolve({ objects: [] as ObjectItem[], next: undefined }),
-  [p.id, bucket, dest.prefix, marker])
-  const folders = data?.objects.filter(x => x.folder) || []
+  const folders = useFolders({ ...dest, bucket })
   function navigate(next: Place) {
     setDest(next)
     setPath(next.prefix)
-    setMarker(undefined)
     setError('')
   }
   const normalized = path.trim().replace(/^\/+|\/+$/g, '')
@@ -224,12 +220,13 @@ function DestinationDialog(props: Props) {
           onKeyDown={e => { if (e.key === 'Enter') navigate({ ...dest, prefix }) }}/>
       </div></Field>
       <div className="folder-dest scroll">
-        {(buckets.loading || loading) ? <Spinner/> : (buckets.error || loadError) ? <Notice tone="error">{buckets.error || loadError}</Notice> :
-          !bucket ? <small>此连接下没有存储桶</small> : !folders.length ? <small>当前页没有子文件夹，可输入目标目录</small> :
-            folders.map(x => <button key={x.key} onClick={() => navigate({ ...dest, prefix: x.key })}>
-              <Folder size={17}/><span className="ellipsis">{leaf(x.key)}</span><ChevronRight size={15}/></button>)}
-        {data?.next && <Btn tone="link" onClick={() => setMarker(data.next)}>加载下一页</Btn>}
-        {marker && <Btn tone="link" onClick={() => setMarker(undefined)}>返回第一页</Btn>}
+        {buckets.error && <Notice tone="error">{buckets.error}</Notice>}
+        {folders.keys.map(key => <button key={key} onClick={() => navigate({ ...dest, prefix: key })}>
+          <Folder size={17}/><span className="ellipsis">{leaf(key)}</span><ChevronRight size={15}/></button>)}
+        {folders.error && <Notice tone="error">{folders.error}</Notice>}
+        {buckets.loading || folders.loading ? <Spinner/> :
+          folders.next || folders.error ? <Btn tone="link" onClick={folders.more}>{folders.error ? '重试' : '加载更多文件夹'}</Btn> :
+            !folders.keys.length && !buckets.error && <small>{bucket ? '没有子文件夹，可输入目标目录' : '此连接下没有存储桶'}</small>}
       </div>
       <small>不会覆盖同名对象。跨桶传输经本机中转，使用目标桶的默认权限和存储设置。</small>
       {error && <Notice tone="error">{error}</Notice>}

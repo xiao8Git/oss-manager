@@ -11,6 +11,7 @@ import type { Batch } from './transfers'
 import { validateBucketName, validateKey } from './validation'
 import { preview } from './preview'
 import { objectAddress } from '../shared/domains'
+import { searchByName } from './search'
 
 const maxObjects = 10000
 const sum = (items: ObjectItem[]) => items.reduce((v, o) => v + o.size, 0)
@@ -55,11 +56,12 @@ export class Objects {
     if (page.objects.length || page.next) throw new UserError('存储桶中仍有对象，无法删除。请先清空存储桶。')
     await store.deleteBucket(ref.bucket)
   }
-  async list(input: Listing): Promise<Page> {
+  async list(input: Listing, signal?: AbortSignal): Promise<Page> {
     const { bucket, prefix, recursive = false, cursor, limit = pageSize, search = '' } = input
     const store = this.profiles.access(input, prefix)
     if (search) validateKey(prefix + search)
-    const result = await store.list(bucket, { prefix: prefix + search, cursor, limit, recursive })
+    if (recursive && search && !search.includes('/')) return searchByName(store, input, limit, signal)
+    const result = await store.list(bucket, { prefix: prefix + search, excludeKey: prefix, cursor, limit, recursive, signal })
     if (result.next && cursor === result.next) throw new UserError('服务端返回了重复的分页标记。')
     const seen = new Set<string>()
     const objects = result.objects.filter(o => {
@@ -144,7 +146,7 @@ export class Objects {
       const size = result.size
       do {
         signal?.throwIfAborted()
-        const page = await store.list(bucket, { prefix: key, cursor, limit: 1000, recursive: true })
+        const page = await store.list(bucket, { prefix: key, cursor, limit: 1000, recursive: true, signal })
         for (const item of page.objects) {
           if (!item.key.startsWith(key)) throw new UserError('服务端返回的对象超出所选目录，已中止操作。')
           add(item)

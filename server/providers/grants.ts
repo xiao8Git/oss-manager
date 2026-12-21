@@ -1,15 +1,11 @@
-import { aclGroups, inferMode, permissions, type AclData, type AclTarget, type Grant } from '../../shared/acl'
+import { groupId, inferMode, permissions, type AclData, type AclTarget, type Grant } from '../../shared/acl'
+export { groupUri } from '../../shared/acl'
 import type { ProviderKind } from '../../shared/model'
 import { isTrue, UserError } from '../store'
 
 export type NativeGrant = {
   Grantee?: { ID?: string; URI?: string; EmailAddress?: string; Type?: string }
   Permission?: string; Delivered?: boolean | string
-}
-export function groupUri(provider: ProviderKind, id: string) {
-  if (provider === 'huawei') return id
-  if (provider === 'tencent') return 'http://cam.qcloud.com/groups/global/' + id
-  return 'http://acs.amazonaws.com/groups/' + (id === 'LogDelivery' ? 's3/' : 'global/') + id
 }
 export function grantAcl(provider: ProviderKind, target: AclTarget, data: {
   Owner?: { ID?: string }; Grants?: NativeGrant[]; Delivered?: string | boolean; VersionId?: string
@@ -29,8 +25,7 @@ export function grantAcl(provider: ProviderKind, target: AclTarget, data: {
     let id = grantee.ID || grantee.EmailAddress || ''
     if (group) {
       const uri = grantee.URI || ''
-      const known = aclGroups(provider, target.scope).find(name => groupUri(provider, name) === uri ||
-        (provider === 'huawei' && (groupUri('s3', name) === uri || (name === 'AllUsers' && uri === 'Everyone'))))
+      const known = groupId(provider, target.scope, uri)
       id = anyone ? 'AllUsers' : known || uri
       if (!known && !anyone) locked = '包含不支持的用户组，请在服务商控制台修改，避免丢失原有授权。'
     }

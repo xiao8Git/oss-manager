@@ -45,7 +45,7 @@ export function Help({ close }: { close: () => void }) {
       <Notice>云端读写和跨云复制可能产生请求与流量费用。跨桶操作经过本机中转，目标文件采用目标桶的默认权限和存储设置。</Notice>
       <h3><LockKeyhole size={17}/>访问地址与权限</h3>
       <p>在桶的操作菜单选择“自定义域名”，输入已绑定的域名。右键单个文件获取签名地址或普通访问地址。分享私有文件时建议使用短期签名地址。</p>
-      <p>在桶菜单查看桶 ACL，在文件菜单查看对象 ACL。修改前请核对完整授权列表和资源范围。只读连接仅能查看权限。</p>
+      <p>在桶菜单打开“桶 ACL”，在单个文件的菜单打开“对象 ACL”。可在权限表和 ACL JSON 之间切换，核对完整授权列表。包含 Statement 的策略请在桶菜单的“桶策略 JSON”中编辑。只读连接仅能查看权限。</p>
       <h3><Keyboard size={17}/>文件浏览快捷键</h3>
       <div className="shortcuts">{keys.map(([label, key]) => <div key={key}>{label}<kbd>{key}</kbd></div>)}</div>
     </div>

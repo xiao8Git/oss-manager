@@ -99,6 +99,16 @@ export class TencentStore extends CloudStore implements Store {
     await this.client.putObjectCopy({ ...base, Key, CopySource })
   }
   async remove(bucket: string, Key: string) { await this.client.deleteObject({ ...this.base(bucket), Key }) }
+  async readPolicy(bucket: string) {
+    const result = await this.client.getBucketPolicy(this.base(bucket))
+    return JSON.stringify(result.Policy)
+  }
+  async writePolicy(bucket: string, text: string) {
+    await this.client.putBucketPolicy({ ...this.base(bucket), Policy: JSON.parse(text) })
+  }
+  async deletePolicy(bucket: string) {
+    await this.client.deleteBucketPolicy(this.base(bucket))
+  }
   async readAcl(ref: AclTarget): Promise<AclData> {
     const base = this.base(ref.bucket)
     const result = ref.scope === 'bucket' ? await this.client.getBucketAcl(base)

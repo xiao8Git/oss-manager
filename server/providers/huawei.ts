@@ -7,6 +7,7 @@ import { CloudStore, cleanEtag, isoDate, nextMarker, UserError, InvalidListing, 
 
 // OBS returns HTTP failures as resolved results. Normalize them at the SDK boundary.
 interface ObsData {
+  Policy?: string
   Owner?: { ID?: string; Name?: string }
   Grants?: NativeGrant[]
   GrantsV2?: NativeGrant[]
@@ -29,7 +30,7 @@ interface ObsData {
 }
 type ObsMethod = 'listBuckets' | 'createBucket' | 'deleteBucket' | 'listObjects' | 'getObjectMetadata' |
   'getObject' | 'putObject' | 'initiateMultipartUpload' | 'uploadPart' | 'completeMultipartUpload' |
-  'abortMultipartUpload' | 'copyObject' | 'deleteObject' |
+  'abortMultipartUpload' | 'copyObject' | 'deleteObject' | 'getBucketPolicy' | 'setBucketPolicy' | 'deleteBucketPolicy' |
   'getBucketAcl' | 'getObjectAcl' | 'setBucketAcl' | 'setObjectAcl'
 type ObsClient = Record<ObsMethod, (args: Record<string, unknown>) => Promise<{
   CommonMsg: { Status: number; Code?: string }
@@ -131,6 +132,15 @@ export class HuaweiStore extends CloudStore implements Store {
     await this.run('copyObject', bucket, { Key, CopySource: bucket + '/' + from })
   }
   async remove(bucket: string, Key: string) { await this.run('deleteObject', bucket, { Key }) }
+  async readPolicy(bucket: string) {
+    return (await this.run('getBucketPolicy', bucket)).Policy || ''
+  }
+  async writePolicy(bucket: string, Policy: string) {
+    await this.run('setBucketPolicy', bucket, { Policy })
+  }
+  async deletePolicy(bucket: string) {
+    await this.run('deleteBucketPolicy', bucket)
+  }
   async readAcl(ref: AclTarget): Promise<AclData> {
     const data = ref.scope === 'bucket' ? await this.run('getBucketAcl', ref.bucket)
       : await this.run('getObjectAcl', ref.bucket, { Key: ref.key })

@@ -40,6 +40,22 @@ export function aclGroups(provider: ProviderKind, scope: AclTarget['scope']) {
   if (scope === 'bucket' && provider !== 'tencent') groups.push('LogDelivery')
   return groups
 }
+export function groupUri(provider: ProviderKind, id: string) {
+  if (provider === 'huawei') return id
+  if (provider === 'tencent') return 'http://cam.qcloud.com/groups/global/' + id
+  return 'http://acs.amazonaws.com/groups/' + (id === 'LogDelivery' ? 's3/' : 'global/') + id
+}
+export function groupId(provider: ProviderKind, scope: AclTarget['scope'], uri: string) {
+  return aclGroups(provider, scope).find(name => groupUri(provider, name) === uri ||
+    (provider === 'huawei' && (groupUri('s3', name) === uri || (name === 'AllUsers' && uri === 'Everyone'))))
+}
+export function aclEntries(data: AclChange) {
+  return (data.grants || []).map(g => JSON.stringify([g.kind, g.id, g.permission, !!g.delivered])).sort()
+}
+export function matchesAcl(actual: AclData, change: AclChange) {
+  if (change.mode !== 'custom') return actual.mode === change.mode
+  return !!actual.delivered === !!change.delivered && JSON.stringify(aclEntries(actual)) === JSON.stringify(aclEntries(change))
+}
 export const isOwner = (g: Grant, owner: string) => g.kind === 'user' && g.id === owner
 export const ownerGrant = (id: string): Grant => ({ kind: 'user', id, permission: 'FULL_CONTROL' })
 export function publicWrite(change: AclChange) {
@@ -66,6 +82,13 @@ export function inferMode(provider: ProviderKind, scope: AclTarget['scope'], own
   return 'custom'
 }
 
+export function accountError(provider: ProviderKind, id: string) {
+  if (!/^[A-Za-z0-9_:.\/-]{1,256}$/.test(id)) return '请输入有效的授权账号 ID。'
+  if (provider === 'tencent' && !/^qcs::cam::uin\/\d+:uin\/\d+$/.test(id)) return '请输入完整的腾讯云账号 ID，格式为 qcs::cam::uin/主账号:uin/授权账号。'
+  if (provider === 'aws' && !/^[0-9a-f]{64}$/i.test(id)) return 'AWS S3 需要 64 位十六进制规范用户 ID。'
+  return ''
+}
+
 export function changeError(provider: ProviderKind, scope: AclTarget['scope'], owner: string, change: AclChange) {
   const { mode, grants, delivered } = change
   if (!aclOptions(provider, scope).includes(mode)) return '当前服务不支持该 ACL 选项。'
@@ -80,9 +103,8 @@ export function changeError(provider: ProviderKind, scope: AclTarget['scope'], o
     if (g.kind === 'group') {
       if (!aclGroups(provider, scope).includes(g.id)) return '包含不支持的用户组，请到服务商控制台核对。'
     } else {
-      if (!/^[A-Za-z0-9_:.\/-]{1,256}$/.test(g.id)) return '请输入有效的授权账号 ID。'
-      if (provider === 'tencent' && !/^qcs::cam::uin\/\d+:uin\/\d+$/.test(g.id)) return '请输入完整的腾讯云账号 ID，格式为 qcs::cam::uin/主账号:uin/授权账号。'
-      if (provider === 'aws' && !/^[0-9a-f]{64}$/i.test(g.id)) return 'AWS S3 需要 64 位十六进制规范用户 ID。'
+      const invalid = accountError(provider, g.id)
+      if (invalid) return invalid
     }
     const tag = [g.kind, g.id, g.permission].join('|')
     if (unique.has(tag)) return '同一授权对象的权限不能重复。'

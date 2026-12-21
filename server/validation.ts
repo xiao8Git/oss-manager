@@ -14,6 +14,9 @@ const base = z.object({ profileId: id, bucket })
 const place = base.extend({ prefix })
 const item = base.extend({ key })
 const aclBucket = base.extend({ scope: z.literal('bucket') }).strict()
+const policyUpdate = base.extend({
+  confirmed: z.literal(true), confirmName: bucket, revision: z.string().regex(/^[a-f0-9]{64}$/)
+}).strict()
 const aclObject = item.extend({ scope: z.literal('object'), key: key.refine(v => !v.endsWith('/')) }).strict()
 const aclUpdate = {
   confirmed: z.literal(true), confirmName: bucket.optional(), revision: z.string().regex(/^[a-f0-9]{64}$/),
@@ -55,6 +58,11 @@ export const schemas: { [K in Method]: z.ZodType<Actions[K][0]> } = {
   setDomains: base.extend(domainFields),
   getAcl: z.discriminatedUnion('scope', [aclBucket, aclObject]),
   setAcl: z.discriminatedUnion('scope', [aclBucket.extend(aclUpdate), aclObject.extend(aclUpdate)]),
+  getPolicy: base.strict(),
+  setPolicy: z.discriminatedUnion('operation', [
+    policyUpdate.extend({ operation: z.literal('put'), text: z.string().min(1).max(131072) }),
+    policyUpdate.extend({ operation: z.literal('delete') })
+  ]),
   list: place.extend({
     cursor: z.string().max(32768).optional(), limit: z.number().int().min(1).max(1000).optional(),
     search: plain.optional(), recursive: z.boolean().optional()

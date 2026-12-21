@@ -31,6 +31,9 @@ export interface Store {
   sign(bucket: string, key: string, seconds: number, domain?: AccessDomain): Promise<string>
   readAcl?(target: AclTarget): Promise<AclData>
   writeAcl?(target: AclTarget, change: AclChange, current: AclData): Promise<void>
+  readPolicy?(bucket: string): Promise<string>
+  writePolicy?(bucket: string, text: string): Promise<void>
+  deletePolicy?(bucket: string): Promise<void>
   close?(): void
 }
 export type Part = { partNumber: number; etag: string }

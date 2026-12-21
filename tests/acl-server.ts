@@ -7,8 +7,8 @@ import type { Provider } from '../shared/model'
 export const testBucket = 'acl-assets-1250000000'
 export const testObject = '年度报告 +%#.pdf'
 
-// A disposable protocol fixture. Only PUT ?acl is accepted. Every other write
-// (including a copy, file upload, deletion or policy replacement) is recorded.
+// A disposable protocol fixture. Only ACL and bucket policy endpoints accept
+// mutations. All requests are recorded so tests can assert their exact scope.
 export async function aclServer(provider: Provider = 's3') {
   const owner = provider === 'tencent' ? 'qcs::cam::uin/100000000001:uin/100000000001' : 'a'.repeat(64)
   const group = provider === 'tencent' ? 'http://cam.qcloud.com/groups/global/AllUsers' : 'http://acs.amazonaws.com/groups/global/AllUsers'
@@ -16,9 +16,10 @@ export async function aclServer(provider: Provider = 's3') {
     owner + '</ID></Grantee><Permission>FULL_CONTROL</Permission></Grant>'
   const config = { ...draft(provider), bucket: testBucket, accessKey: 'fixture-test-access', secretKey: 'fixture-test-secret',
     name: '测试连接', cname: provider === 'aliyun' || provider === 'tencent', pathStyle: !['tencent', 'aliyun'].includes(provider) }
-  const requests: { method: string; path: string; acl: boolean; body: string; preset?: string; signed: boolean }[] = []
+  const requests: { method: string; path: string; acl: boolean; policy: boolean; body: string; preset?: string; signed: boolean }[] = []
   const state = {
-    bucket: 'private', object: 'private', deny: 0, disabled: false, ignore: false, failVerification: false
+    bucket: 'private', object: 'private', deny: 0, disabled: false, ignore: false, failVerification: false,
+    policy: null as string | null, missing: provider === 'tencent' ? 'NoSuchPolicy' : 'NoSuchBucketPolicy'
   }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, 'http://127.0.0.1')
@@ -27,11 +28,25 @@ export async function aclServer(provider: Provider = 's3') {
     const method = req.method!
     const q = url.searchParams
     const acl = q.has('acl')
+    const policy = q.has('policy')
     const preset = Object.entries(req.headers).find(([key]) => /^x-(?:cos|oss|amz|obs)-(?:object-)?acl$/.test(key))?.[1] as string | undefined
-    requests.push({ path, method, body, acl, preset, signed: !!req.headers.authorization })
+    requests.push({ path, method, body, acl, policy, preset, signed: !!req.headers.authorization })
     res.setHeader('Content-Type', 'application/xml')
     res.setHeader('x-obs-api', '3.0')
     if (method === 'HEAD') return res.end()
+    if (policy && !acl && !path.endsWith('.pdf')) {
+      if (state.deny) return res.writeHead(state.deny).end('<Error><Code>AccessDenied</Code><Message>Policy</Message></Error>')
+      if (method === 'GET') {
+        if (state.policy === null) return res.writeHead(404).end('<Error><Code>' + state.missing + '</Code><Message>Missing</Message></Error>')
+        res.setHeader('Content-Type', 'application/json')
+        return res.end(state.policy)
+      }
+      if (method === 'PUT' || method === 'DELETE') {
+        if (!state.ignore) state.policy = method === 'DELETE' ? null : body
+        if (state.failVerification) state.deny = 403
+        return res.writeHead(provider === 'aliyun' && method === 'PUT' ? 200 : 204).end()
+      }
+    }
     if (method === 'GET' && q.has('ownershipControls')) {
       return res.end('<OwnershipControls><Rule><ObjectOwnership>' + (state.disabled ? 'BucketOwnerEnforced' : 'ObjectWriter') +
         '</ObjectOwnership></Rule></OwnershipControls>')

@@ -10,6 +10,8 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 
 在 [GitHub Releases](https://github.com/xiao8Git/oss-manager/releases/latest) 的 **Assets** 中按系统选择安装包。每版还提供源码 ZIP 和 `SHA256SUMS.txt`。自己从源码打包时，安装文件位于项目的 `release` 目录。
 
+**1.2.0 主分支构建**包含天翼云大目录分页修复、递归文件名搜索、ACL 权限表和 JSON 编辑器。登录 GitHub 后，在 [Build CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml?query=branch%3Amain) 中选择包含这些变更的成功构建，从 **Artifacts** 下载对应平台的压缩包。
+
 | 系统 | v1.1.0 下载 | 安装与启动 |
 | --- | --- | --- |
 | macOS 13 或更高版本 | [通用版 DMG](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.0/CloudDock-1.1.0-mac-universal.dmg) | 打开 DMG，将 `CloudDock.app` 拖到「应用程序」，推出磁盘映像后从「应用程序」启动。Apple 芯片和 Intel 共用同一个安装包 |
@@ -65,7 +67,7 @@ Mac 版的签名和 Apple 公证状态见各版本发布说明。v1.1.0 使用�
 | 传输任务 | 查看进度和速度，取消任务或重试失败项。偏好设置可调节同时执行的任务数，范围为 1 至 5 |
 | 对象管理 | 右键或打开行尾菜单，查看详情、复制路径、复制到、移动到、重命名或删除。目录操作包含所有子对象 |
 | 分享 | 在文件菜单选择“获取访问地址”或“获取签名地址”。可选择桶的自定义域名、复制链接或在浏览器打开 |
-| 权限 | 在桶操作菜单选择“桶 ACL”，或右键单个文件选择“对象 ACL”。检查当前权限后可进入变更确认 |
+| 权限 | 在桶操作菜单选择“桶 ACL”或“桶策略 JSON”，右键单个文件选择“对象 ACL”。ACL 可切换权限表或 JSON 视图 |
 | 存储桶 | 点击侧栏“存储桶”标题进入桶列表。未限定单桶的可写连接可以新建桶，删除空桶需输入完整桶名 |
 
 ### 大目录与递归搜索
@@ -103,7 +105,7 @@ Mac 版的签名和 Apple 公证状态见各版本发布说明。v1.1.0 使用�
 
 ## 桶和对象的 ACL 管理
 
-打开 **桶 ACL** 或 **对象 ACL** 会读取当前资源的访问控制列表及所有者。支持的服务可选择预设权限，或通过 **自定义授权** 按账号 ID 和用户组添加、调整、移除授权。每条授权对应一种权限，同一账号需要多种权限时可添加多条。所有者的完全控制权限会保留。文件夹和多选不提供 ACL 操作。
+打开 **桶 ACL** 或 **对象 ACL** 会读取当前资源的访问控制列表及所有者。权限表参考 [S3 Browser 的权限编辑方式](https://s3browser.com/share-s3-bucket-edit-acls.php)，每个账号或用户组占一行。可以选择预设，也可以直接勾选多种权限。输入账号 ID 后点 **添加授权**，再勾选需要的权限。空行不会写入。所有者的完全控制权限必须保留。文件夹和多选不提供 ACL 操作。
 
 | 服务 | 支持范围 |
 | --- | --- |
@@ -112,13 +114,50 @@ Mac 版的签名和 Apple 公证状态见各版本发布说明。v1.1.0 使用�
 | [华为云 OBS](https://support.huaweicloud.com/sdk-nodejs-devg-obs/obs_29_0306.html) | 预设和自定义授权。原生 OBS 协议可在桶授权上配置传递，也可在对象 ACL 中选择继承 |
 | [AWS S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/acl-overview.html) | 支持 ACL 的通用桶可管理预设和自定义授权，账号使用规范用户 ID。检测到 Bucket owner enforced 时禁用编辑。不会代为启用 ACL 或关闭公共访问阻止 |
 | 京东云、天翼云及其他 S3 兼容服务 | 使用 S3 的 Get/Put Bucket ACL 和 Get/Put Object ACL。支持范围取决于具体资源池、权限和网关实现 |
-| [MinIO](https://docs.min.io/aistor/developers/s3-api-compatibility/) | 使用策略管理访问。在 MinIO 连接中提示接口限制，不将 ACL 操作转换为桶策略修改。本地示例不提供云端 ACL |
+| [MinIO](https://docs.min.io/aistor/developers/s3-api-compatibility/) | 请在“桶策略 JSON”中管理桶策略。ACL 操作不会改写桶策略。本地示例不提供云端权限管理 |
 
 **检查变更** 会显示目标、变更前后的权限和影响范围。切换到预设会替换原有授权列表，未列出的条目会被移除。公开写入等高风险授权需再输入完整桶名。只有点击 **确认修改** 后，应用才会重新读取 ACL、核对是否发生变化，并提交对应资源的 ACL 请求。提交后会回读结果，失败或不一致会提示核对。云端读写之间仍可能发生并发修改，请避免多人同时编辑同一资源。
 
 只读连接不能保存 ACL，限定起始目录的连接不能修改整个桶的权限。ACL 操作不上传、复制或删除文件，也不会递归改写桶内对象的 ACL。桶权限会影响依赖它的对象。不同服务对桶级读取和对象读取的定义不同，最终权限还受身份授权、桶策略、对象所有权和阻止公共访问等设置影响。
 
-[查看对象授权编辑器](docs/object-acl.png) · [查看桶权限确认页](docs/bucket-acl.png)
+### 用 JSON 编辑 ACL
+
+打开权限窗口中的 **ACL JSON** 可查看、复制、粘贴、格式化和还原完整授权。也可以先在权限表中勾选权限，再切换到 JSON 查看对应格式。两种视图共用一次变更确认。请从当前资源读出的内容开始修改，保留原来的所有者和仍需生效的所有授权。
+
+下面展示 [S3 桶 ACL](https://docs.aws.amazon.com/cli/latest/reference/s3api/put-bucket-acl.html) 和[对象 ACL](https://docs.aws.amazon.com/cli/latest/reference/s3api/put-object-acl.html) 使用的 `Owner` 与 `Grants` 结构。示例中的 ID 是占位符。
+
+```json
+{
+  "Owner": { "ID": "OWNER_ID" },
+  "Grants": [
+    {
+      "Grantee": { "Type": "CanonicalUser", "ID": "OWNER_ID" },
+      "Permission": "FULL_CONTROL"
+    },
+    {
+      "Grantee": { "Type": "CanonicalUser", "ID": "REVIEWER_ID" },
+      "Permission": "READ_ACP"
+    }
+  ]
+}
+```
+
+- `READ` 对应列举桶或读取对象，`WRITE` 只用于桶的自定义授权。`READ_ACP` 和 `WRITE_ACP` 控制读取、修改 ACL，`FULL_CONTROL` 表示完全控制。用户组使用 `Type: Group` 和服务对应的 `URI`。OBS 可通过布尔字段 `Delivered` 控制继承。
+- 预设可写成 `{"ACL":"private"}`。阿里云 OSS 的 ACL 只接受支持的预设。ACL 编辑器会拒绝错误的所有者、重复字段、重复授权、不支持的组和权限。只读连接也可复制 JSON。
+
+[查看对象权限表](docs/object-acl.png) · [查看桶权限表](docs/bucket-acl.png) · [查看 ACL JSON](docs/acl-json.png)
+
+### 用 JSON 管理桶策略
+
+包含 `Statement`、`Principal`、`Action`、`Resource` 等字段的文档，请在 **存储桶操作 → 桶策略 JSON** 中编辑。也可以从桶 ACL 窗口进入。入口参考 [S3 Browser 的桶策略编辑器](https://s3browser.com/working-with-amazon-s3-bucket-policies.aspx)。策略和 ACL 分别读取、确认及提交，不互相转换。
+
+1. 先读取现有策略。未配置时可粘贴完整策略或插入空白模板。无法读取时不会按空策略处理。
+2. 检查声明、授权范围和条件。**检查变更** 会显示待保存的完整 JSON。写入将替换整个桶策略，未保留的规则会失效。移除策略需单独点 **移除策略**，清空文本不会删除策略。
+3. 输入完整桶名后确认。应用会在提交前重新读取以检测冲突，提交后回读验证。只读连接或限定起始目录的连接不可修改策略。若服务商不支持策略接口或拒绝访问，请在其控制台核对。
+
+编辑器检查基本结构并提示宽泛授权，最终语法和权限效果取决于服务端。详见 [AWS S3](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketPolicy.html)、[阿里云 OSS](https://help.aliyun.com/zh/oss/user-guide/oss-bucket-policy/)、[腾讯云 COS](https://cloud.tencent.com/document/api/436/8282) 和[华为云 OBS](https://support.huaweicloud.com/perms-cfg-obs/obs_40_0041.html) 的策略说明。
+
+[查看桶策略 JSON](docs/bucket-policy.png)
 
 ## 文件保护和使用边界
 

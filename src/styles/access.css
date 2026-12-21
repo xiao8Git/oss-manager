@@ -1,10 +1,10 @@
 .domain-count { padding: 0 5px; line-height: 18px; border-radius: 6px; background: var(--accent-soft); color: var(--blue-text); font-size: 11px }
-.access-target, .domain-heading, .domain-row, .link-modes, .link-modes button, .grant-owner, .acl-change, .acl-list > div {
+.access-target, .domain-heading, .domain-row, .link-modes, .link-modes button, .acl-change, .acl-list > div, .acl-preset, .acl-add, .json-actions {
   display: flex; align-items: center; gap: 10px
 }
 .access-target, .acl-change { background: var(--soft); border-radius: 8px; padding: 12px 14px; color: var(--ink) }
 .access-target svg, .acl-change svg { color: var(--accent) }
-.access-target strong, .domain-edit small, .grant-group, .acl-list > div span:first-child {
+.access-target strong, .domain-edit small, .acl-matrix th, .acl-list > div span:first-child {
   overflow-wrap: anywhere; min-width: 0; user-select: text
 }
 .access-target strong { white-space: pre-wrap; unicode-bidi: isolate }
@@ -22,7 +22,7 @@ div.domain-row input[type=radio] { margin-top: 10px }
 .domain-edit { flex: 1 }
 .domain-edit .check { font-size: 12px; color: var(--ink) }
 .domain-row .icon-btn { margin-top: 3px }
-.domain-row .icon-btn:hover, .grant-row .icon-btn:hover { color: var(--danger) }
+.domain-row .icon-btn:hover, .acl-matrix .icon-btn:hover { color: var(--danger) }
 .domain-choice { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 10px }
 .domain-choice .btn { height: 37px }
 .link-modes { background: var(--soft); border-radius: 9px; gap: 4px; padding: 4px }
@@ -37,20 +37,61 @@ textarea.link-output { min-height: 62px; height: auto; font: 12px/1.7 Consolas, 
 .acl-list > div + div { border-top: 1px solid var(--line) }
 .acl-list > div span:last-child { color: var(--blue-text); flex: none }
 .acl-change { justify-content: center; background: var(--selected); color: var(--blue-text) }
-.grant-editor .domain-heading { margin-bottom: 0 }
-.grant-row { display: grid; align-items: center; grid-template-columns: minmax(110px,1.15fr) minmax(0,2fr) minmax(104px,1fr) 30px; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 8px }
-.grant-row input:not([type=checkbox]), .grant-row select { height: 33px; font-size: 12.5px; padding-inline: 7px }
-.grant-owner, .grant-row .check { grid-column: 1/-1; font-size: 12.5px; color: var(--muted) }
-.grant-row:has(.grant-owner) { background: var(--soft) }
-.grant-group { text-align: center }
+.acl-dialog .stack { gap: 13px }
+.acl-preset { font-weight: 550; white-space: nowrap }
+.acl-preset select { flex: 1; font-weight: 400 }
+.acl-add input { flex: 1 }
+.acl-add .btn { height: 37px }
+.matrix-scroll { overflow: auto; max-height: 325px; border: 1px solid var(--line); border-radius: 9px }
+.acl-matrix { width: 100%; min-width: 555px; border-spacing: 0; text-align: center; font-size: 12.5px }
+.acl-matrix th { color: var(--muted); font-weight: 500 }
+.acl-matrix thead th { background: var(--soft); position: sticky; top: 0; z-index: 1; white-space: nowrap; padding: 10px 8px }
+.acl-matrix th:first-child { text-align: left; padding-left: 14px; width: 33%; min-width: 170px }
+.acl-matrix tbody th { padding: 11px 6px; color: var(--ink); font-weight: 400 }
+.acl-matrix tbody th > span { display: flex; gap: 8px; align-items: center }
+.acl-matrix tbody th svg { color: var(--muted) }
+.acl-matrix tbody :is(th, td) { border-top: 1px solid var(--line) }
+.acl-matrix tbody tr:hover { background: var(--soft) }
+.acl-matrix td label { display: inline-flex; justify-content: center; align-items: center; min-width: 32px; min-height: 32px }
+.acl-matrix td label:has(input:enabled) { cursor: pointer }
+.acl-matrix td label span { display: none }
+.acl-matrix td input:disabled:not(:checked) { opacity: .4; background: var(--soft) }
+.acl-matrix .icon-btn { margin: 0 4px 0 0 }
+.acl-inherit { display: flex; gap: 7px 14px; flex-wrap: wrap; overflow-wrap: anywhere }
+.acl-inherit small { flex-basis: 100% }
+.policy-link { padding: 0 4px; color: var(--blue-text); font-size: inherit }
+.policy-link:hover { text-decoration: underline }
+.policy-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px }
+.policy-status .btn { height: 26px; padding: 2px 0; font-size: 12.5px }
+.policy-status .btn:has(.lucide-trash-2) { color: var(--danger) }
+.previous-policy summary { color: var(--blue-text); cursor: pointer; padding-block: 5px }
+.previous-policy .json-editor { margin-top: 6px }
+.policy-dialog .json-editor textarea { height: clamp(200px, 39vh, 460px) }
+.json-editor { display: flex; flex-direction: column; gap: 9px; min-width: 0 }
+.json-actions { flex-wrap: wrap; gap: 6px 12px }
+.json-actions .btn { font-size: 12.5px; padding: 0 2px; height: 26px; gap: 4px }
+.json-editor textarea { min-height: 154px; height: clamp(190px, 33vh, 400px); font: 12.5px/1.6 Consolas, Menlo, monospace;
+  resize: vertical; user-select: text; background: var(--soft); padding: 12px 14px; tab-size: 2; overflow: auto; overflow-wrap: anywhere }
+.json-editor textarea[aria-invalid=true] { border-color: var(--danger) }
 @media (max-width: 600px) {
   .access-target { flex-wrap: wrap; gap: 4px 8px }
   .access-target strong { max-width: calc(100% - 26px) }
   .access-target small { width: 100%; padding-left: 26px }
   .domain-row { gap: 7px; padding-inline: 8px }
   .domain-edit .check { font-size: 11.5px }
-  .grant-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 28px; padding: 8px }
-  .grant-group, .grant-row input:not([type=checkbox]) { grid-column: 1/-1; grid-row: 2; text-align: left }
+  .json-actions b { width: 100% }
+  .json-actions .spacer { display: none }
+  .acl-matrix, .acl-matrix tbody { display: block; min-width: 0 }
+  .acl-matrix thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
+  .acl-matrix tbody tr { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 3px; padding: 6px 7px 8px }
+  .acl-matrix[data-scope=object] tbody tr { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  .acl-matrix tr + tr { border-top: 1px solid var(--line) }
+  .acl-matrix tbody :is(th, td) { border: 0 }
+  .acl-matrix th:first-child { grid-area: 1 / 1 / 2 / -1; width: auto; min-width: 0; padding: 3px 33px 3px 5px; align-self: center }
+  .acl-matrix td label { flex-direction: column; gap: 5px; width: 100%; padding: 4px 0 }
+  .acl-matrix td label span { display: block; font-size: 11.5px; color: var(--muted) }
+  .acl-matrix .acl-remove { grid-area: 1 / -2 / 2 / -1; text-align: right; align-self: center }
+  .acl-matrix .icon-btn { height: 25px; margin: 0 }
   .acl-dialog .modal-foot { padding-inline: 10px }
   .acl-dialog .modal-foot .btn { font-size: 12px; padding-inline: 8px }
   .acl-list > div { align-items: flex-start; flex-wrap: wrap }

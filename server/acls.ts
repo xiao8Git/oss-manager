@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
-import type { AclChange, AclData, AclRef, AclSnapshot } from '../shared/acl'
-import { changeError, publicWrite } from '../shared/acl'
+import type { AclData, AclRef, AclSnapshot } from '../shared/acl'
+import { aclEntries, changeError, matchesAcl, publicWrite } from '../shared/acl'
 import type { Args, Result } from '../shared/model'
 import type { Profiles } from './profiles'
 import { describeError, errorCode, type Store, UserError } from './store'
@@ -18,14 +18,6 @@ function aclError(e: unknown): UserError {
   if (/InvalidArgument|MalformedACLError|InvalidRequest|MalformedXML|InvalidAcl/i.test(code))
     return new UserError('服务端拒绝了 ACL 内容，请检查授权对象 ID、权限和该服务支持的预设。')
   return new UserError(describeError(e))
-}
-
-function entries(data: AclChange) {
-  return (data.grants || []).map(g => JSON.stringify([g.kind, g.id, g.permission, !!g.delivered])).sort()
-}
-function matches(actual: AclData, change: AclChange) {
-  if (change.mode !== 'custom') return actual.mode === change.mode
-  return !!actual.delivered === !!change.delivered && JSON.stringify(entries(actual)) === JSON.stringify(entries(change))
 }
 
 // Only ACL-specific SDK operations are available here. In particular, changing
@@ -50,7 +42,7 @@ export class Acls {
     // credentials. A confirmation from the previous client must not carry over.
     if (!this.sessions.has(store)) this.sessions.set(store, randomUUID())
     const revision = createHash('sha256').update(JSON.stringify([
-      this.sessions.get(store), this.target(ref), acl.owner, acl.mode, acl.versionId, !!acl.delivered, entries(acl)
+      this.sessions.get(store), this.target(ref), acl.owner, acl.mode, acl.versionId, !!acl.delivered, aclEntries(acl)
     ])).digest('hex')
     const locked = profile.readOnly ? '此连接已开启只读模式，只能查看 ACL。'
       : profile.prefix && ref.scope === 'bucket' ? '当前连接限定了起始目录，不能修改整个桶的 ACL。'
@@ -76,13 +68,13 @@ export class Acls {
         throw new UserError('ACL 或连接自打开后发生了变化，请刷新权限后重新确认。')
       const error = changeError(profile.provider, ref.scope, current.owner, ref.change)
       if (error) throw new UserError(error)
-      if (matches(current, ref.change)) return { state: current }
+      if (matchesAcl(current, ref.change)) return { state: current }
       try { await store.writeAcl(ref, ref.change, current) } catch (e) { throw aclError(e) }
       // A successful PUT is not proof that a compatible gateway applied it.
       // Never retry a change just because the verification read failed.
       try {
         const state = await this.read(ref)
-        if (matches(state, ref.change) && state.versionId === current.versionId && state.owner === current.owner) return { state }
+        if (matchesAcl(state, ref.change) && state.versionId === current.versionId && state.owner === current.owner) return { state }
         return { state, warning: '已提交 ACL，但服务端返回的权限或版本与预期不一致，请核对后再操作。' }
       } catch {
         return { warning: '已提交 ACL，暂时无法重新读取验证，请刷新权限核实结果。' }

@@ -1,4 +1,5 @@
 import type { AclRef, AclChange, AclSnapshot } from './acl'
+import type { PolicyEdit, PolicySnapshot } from './policy'
 
 export const providerIds = ['aliyun', 'tencent', 'huawei', 'jdcloud', 'ctyun', 'aws', 'minio', 's3'] as const
 export type Provider = typeof providerIds[number]
@@ -97,6 +98,8 @@ export interface Actions {
   setDomains: [LocationRef & DomainSettings, DomainSettings]
   getAcl: [AclRef, AclSnapshot]
   setAcl: [AclRef & { change: AclChange; revision: string; confirmed: true; confirmName?: string }, { state?: AclSnapshot; warning?: string }]
+  getPolicy: [LocationRef, PolicySnapshot]
+  setPolicy: [LocationRef & PolicyEdit & { revision: string; confirmed: true; confirmName: string }, { state?: PolicySnapshot; warning?: string }]
   createBucket: [LocationRef, Bucket]
   deleteBucket: [LocationRef, void]
   list: [Listing, Page]

@@ -92,6 +92,23 @@ export class AliyunStore extends CloudStore implements Store {
   }
   async copy(bucket: string, from: string, to: string) { await this.client(bucket).copy(to, from) }
   async remove(bucket: string, key: string) { await this.client(bucket).delete(key) }
+  async readPolicy(bucket: string) {
+    const result = await this.client(bucket).getBucketPolicy(bucket)
+    // ali-oss returns a null policy for both 403 and 404. The response body
+    // remains available on res.data, though the public typings omit it.
+    if (result.status !== 200) {
+      const body = (result.res as { data?: Buffer }).data?.toString() || ''
+      const missing = result.status === 404 && /<Code>\s*NoSuchBucketPolicy\s*<\/Code>/.test(body)
+      throw Object.assign(new Error('OSS'), { status: result.status, code: missing ? 'NoSuchBucketPolicy' : 'OssError' })
+    }
+    return (result.res as { data?: Buffer }).data?.toString() || JSON.stringify(result.policy)
+  }
+  async writePolicy(bucket: string, text: string) {
+    await this.client(bucket).putBucketPolicy(bucket, JSON.parse(text))
+  }
+  async deletePolicy(bucket: string) {
+    await this.client(bucket).deleteBucketPolicy(bucket)
+  }
   async readAcl(ref: AclTarget): Promise<AclData> {
     const sdk = this.client(ref.bucket)
     // The Node SDK also returns owner and version headers omitted in @types.

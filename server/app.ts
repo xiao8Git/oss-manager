@@ -8,6 +8,7 @@ import { Transfers, type ChooseDestination } from './transfers'
 import { schemas, validate } from './validation'
 import { UserError } from './store'
 import { Acls } from './acls'
+import { Policies } from './policies'
 
 export type AppOptions = {
   root: string
@@ -23,6 +24,7 @@ export async function createApp(opts: AppOptions) {
   await profiles.load()
   const objects = new Objects(profiles)
   const acls = new Acls(profiles)
+  const policies = new Policies(profiles)
   const transfers = new Transfers(profiles, objects, opts.choose)
   const uiFile = join(opts.root, 'preferences.json')
   let preferences: Preferences | undefined
@@ -60,6 +62,8 @@ export async function createApp(opts: AppOptions) {
     setDomains: x => profiles.setDomains(x),
     getAcl: x => acls.read(x),
     setAcl: x => acls.apply(x),
+    getPolicy: x => policies.read(x),
+    setPolicy: x => policies.apply(x),
     createBucket: x => objects.createBucket(x),
     deleteBucket: x => objects.deleteBucket(x),
     list: (x, signal) => objects.list(x, signal),

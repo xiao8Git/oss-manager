@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  ArrowRight, Check, ChevronDown, ChevronRight, ChevronsUpDown, CircleAlert, CloudCog, Copy, Ellipsis, Folder,
+  ArrowRight, Braces, Check, ChevronDown, ChevronRight, ChevronsUpDown, CircleAlert, CloudCog, Copy, Ellipsis, Folder,
   Globe, Info, ListTree, PencilLine, Plus, RefreshCw, Search, ShieldCheck, Star, Trash2, X
 } from 'lucide-react'
 import { formatTime, leaf, type Place, type Profile, type Bucket } from '../../shared/model'
@@ -14,6 +14,7 @@ import { Btn, Empty, Field, IconButton, Menu, Modal, Notice, Spinner, type MenuI
 import { FilePane } from './FilePane'
 import { DomainDialog } from './domains'
 import { AclDialog } from './acl'
+import { PolicyDialog } from './policy'
 import { useFolders } from '../folders'
 
 export type BrowserProps = {
@@ -166,6 +167,7 @@ export function Browser(props: BrowserProps) {
   const [op, setOp] = useState<BucketOp>()
   const [domainBucket, setDomainBucket] = useState<Bucket>()
   const [aclBucket, setAclBucket] = useState<Bucket>()
+  const [policyBucket, setPolicyBucket] = useState<Bucket>()
   const reload = () => setRevision(n => n + 1)
   const { data, loading, error, updateData } = useRequest(
     signal => call('buckets', { profileId: profile.id }, signal), [profile, revision])
@@ -177,7 +179,8 @@ export function Browser(props: BrowserProps) {
       { label: '存储桶详情', icon: Info, action: () => setOp({ kind: 'info', bucket: b }) },
       ...(profile.provider !== 'local' ? [
         { label: '自定义域名', icon: Globe, action: () => setDomainBucket(b) },
-        { label: '桶 ACL', icon: ShieldCheck, action: () => setAclBucket(b) }
+        { label: '桶 ACL', icon: ShieldCheck, action: () => setAclBucket(b) },
+        { label: '桶策略 JSON', icon: Braces, action: () => setPolicyBucket(b) }
       ] : []),
       { label: favorites.some(f => samePlace(f, p)) ? '取消收藏' : '收藏存储桶', icon: Star, action: () => favorite(p) },
       { label: '复制桶名称', icon: Copy, action: () => copyText(b.name).then(() => notify('已复制桶名称'), e => notify(message(e), 'error')) },
@@ -224,7 +227,8 @@ export function Browser(props: BrowserProps) {
         notify(access.domains.length ? '已保存访问域名' : '已恢复默认服务域名')
       }}/>}
     {aclBucket && <AclDialog profile={profile} target={{ profileId: profile.id, bucket: aclBucket.name, scope: 'bucket' }}
-      close={() => setAclBucket(undefined)}/>}
+      openPolicy={() => setPolicyBucket(aclBucket)} close={() => setAclBucket(undefined)}/>}
+    {policyBucket && <PolicyDialog profile={profile} bucket={policyBucket.name} close={() => setPolicyBucket(undefined)}/>}
     {op && <BucketDialog op={op} profile={profile} close={() => setOp(undefined)} changed={name => {
       if (op.kind === 'delete') {
         removeFavorites(f => f.profileId === profile.id && f.bucket === op.bucket.name)

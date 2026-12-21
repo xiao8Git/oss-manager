@@ -4,6 +4,7 @@ import {
   GetObjectCommand, DeleteObjectCommand, CopyObjectCommand, UploadPartCommand,
   CreateMultipartUploadCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand,
   GetBucketAclCommand, PutBucketAclCommand, GetObjectAclCommand, PutObjectAclCommand,
+  GetBucketPolicyCommand, PutBucketPolicyCommand, DeleteBucketPolicyCommand,
   GetBucketOwnershipControlsCommand, type BucketCannedACL, type ObjectCannedACL, type AccessControlPolicy,
   type BucketLocationConstraint
 } from '@aws-sdk/client-s3'
@@ -187,6 +188,16 @@ export class S3Store extends CloudStore implements Store {
         Bucket, Key: ref.key, ...(policy ? { AccessControlPolicy: policy } : { ACL: change.mode as ObjectCannedACL })
       }))
     }
+  }
+  async readPolicy(Bucket: string) {
+    const result = await this.client(Bucket).send(new GetBucketPolicyCommand({ Bucket }))
+    return result.Policy || ''
+  }
+  async writePolicy(Bucket: string, Policy: string) {
+    await this.client(Bucket).send(new PutBucketPolicyCommand({ Bucket, Policy }))
+  }
+  async deletePolicy(Bucket: string) {
+    await this.client(Bucket).send(new DeleteBucketPolicyCommand({ Bucket }))
   }
   async sign(bucket: string, Key: string, expiresIn: number, domain?: AccessDomain) {
     const client = this.client(bucket, domain)

@@ -1,11 +1,17 @@
 import { Readable } from 'node:stream'
-import { folder, type Page, type Bucket } from '../../shared/model'
+import type { AclChange, AclData, AclTarget } from '../../shared/acl'
+import { grantAcl, type NativeGrant } from './grants'
+import { folder, type AccessDomain, type Page, type Bucket } from '../../shared/model'
 import { providers } from '../../shared/providers'
 import { CloudStore, cleanEtag, isoDate, nextMarker, UserError, InvalidListing, type Multipart, type Query, type Store } from '../store'
 
 // OBS returns HTTP failures as resolved results. Normalize them at the SDK boundary.
 interface ObsData {
   Owner?: { ID?: string; Name?: string }
+  Grants?: NativeGrant[]
+  GrantsV2?: NativeGrant[]
+  VersionId?: string
+  Delivered?: string | boolean
   Bucket?: string
   Buckets?: { BucketName: string; Location?: string; CreationDate: string }[]
   CommonPrefixes?: { Prefix: string }[]
@@ -23,7 +29,8 @@ interface ObsData {
 }
 type ObsMethod = 'listBuckets' | 'createBucket' | 'deleteBucket' | 'listObjects' | 'getObjectMetadata' |
   'getObject' | 'putObject' | 'initiateMultipartUpload' | 'uploadPart' | 'completeMultipartUpload' |
-  'abortMultipartUpload' | 'copyObject' | 'deleteObject'
+  'abortMultipartUpload' | 'copyObject' | 'deleteObject' |
+  'getBucketAcl' | 'getObjectAcl' | 'setBucketAcl' | 'setObjectAcl'
 type ObsClient = Record<ObsMethod, (args: Record<string, unknown>) => Promise<{
   CommonMsg: { Status: number; Code?: string }
   InterfaceResult?: ObsData
@@ -35,17 +42,18 @@ const OBS = require('esdk-obs-nodejs') as new (args: Record<string, unknown>) =>
 
 export class HuaweiStore extends CloudStore implements Store {
   private clients = new Map<string, ObsClient>()
-  private client(bucket: string) {
+  private client(bucket: string, domain?: AccessDomain) {
     const c = this.config
     const region = this.region(bucket)
-    let sdk = this.clients.get(region)
+    let sdk = domain ? undefined : this.clients.get(region)
     if (!sdk) {
       sdk = new OBS({
         access_key_id: c.accessKey, secret_access_key: c.secretKey, security_token: c.token || undefined,
-        server: c.endpoint || providers.huawei.endpoint(region), region, path_style: c.pathStyle,
+        server: domain?.origin || c.endpoint || providers.huawei.endpoint(region), region,
+        path_style: !domain && c.pathStyle, is_cname: !!domain,
         timeout: 90, max_retry_count: 1, ssl_verify: true, verify_host_name: true
       })
-      this.clients.set(region, sdk)
+      if (!domain) this.clients.set(region, sdk)
     }
     return sdk
   }
@@ -123,7 +131,27 @@ export class HuaweiStore extends CloudStore implements Store {
     await this.run('copyObject', bucket, { Key, CopySource: bucket + '/' + from })
   }
   async remove(bucket: string, Key: string) { await this.run('deleteObject', bucket, { Key }) }
-  async sign(Bucket: string, Key: string, Expires: number) {
-    return this.client(Bucket).createSignedUrlSync({ Method: 'GET', Bucket, Key, Expires }).SignedUrl
+  async readAcl(ref: AclTarget): Promise<AclData> {
+    const data = ref.scope === 'bucket' ? await this.run('getBucketAcl', ref.bucket)
+      : await this.run('getObjectAcl', ref.bucket, { Key: ref.key })
+    const grants = data.Grants?.map((g, i) => g.Grantee?.ID || g.Grantee?.URI ? g : data.GrantsV2?.[i] || g)
+    return grantAcl('huawei', ref, { ...data, Grants: grants || data.GrantsV2 })
+  }
+  async writeAcl(ref: AclTarget, change: AclChange, current: AclData) {
+    const params = change.mode === 'custom' ? {
+      Owner: { ID: current.owner },
+      ...(change.delivered != null && { Delivered: String(change.delivered) }),
+      Grants: change.grants!.map(g => ({
+        Grantee: g.kind === 'user' ? { ID: g.id, Type: 'CanonicalUser' } : { URI: g.id, Type: 'Group' },
+        Permission: g.permission, ...(g.delivered != null && { Delivered: String(g.delivered) })
+      }))
+    } : { ACL: change.mode }
+    if (ref.scope === 'bucket') await this.run('setBucketAcl', ref.bucket, params)
+    else await this.run('setObjectAcl', ref.bucket, { ...params, Key: ref.key, VersionId: current.versionId })
+  }
+  async sign(Bucket: string, Key: string, Expires: number, domain?: AccessDomain) {
+    const client = this.client(Bucket, domain)
+    try { return client.createSignedUrlSync({ Method: 'GET', Bucket, Key, Expires }).SignedUrl }
+    finally { if (domain) client.close() }
   }
 }

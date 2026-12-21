@@ -3,33 +3,38 @@ import {
   ListObjectsV2Command, ListObjectsCommand, HeadObjectCommand, PutObjectCommand,
   GetObjectCommand, DeleteObjectCommand, CopyObjectCommand, UploadPartCommand,
   CreateMultipartUploadCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand,
+  GetBucketAclCommand, PutBucketAclCommand, GetObjectAclCommand, PutObjectAclCommand,
+  GetBucketOwnershipControlsCommand, type BucketCannedACL, type ObjectCannedACL, type AccessControlPolicy,
   type BucketLocationConstraint
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { Readable } from 'node:stream'
-import { folder, type Bucket, type Page } from '../../shared/model'
+import { folder, type AccessDomain, type Bucket, type Page } from '../../shared/model'
 import { providers } from '../../shared/providers'
+import type { AclChange, AclData, AclTarget } from '../../shared/acl'
+import { grantAcl, groupUri } from './grants'
 import { CloudStore, cleanEtag, isoDate, nextMarker, UserError, InvalidListing, type Store, type Query, type Multipart } from '../store'
 
 export class S3Store extends CloudStore implements Store {
   private clients = new Map<string, S3Client>()
-  private client(bucket = '') {
+  private client(bucket = '', domain?: AccessDomain) {
     const c = this.config
     const region = this.region(bucket)
-    let sdk = this.clients.get(region)
+    let sdk = domain ? undefined : this.clients.get(region)
     if (!sdk) {
       const aws = c.provider === 'aws'
-      const endpoint = c.endpoint || (aws ? undefined : providers[c.provider].endpoint(region))
+      const endpoint = domain?.origin || c.endpoint || (aws ? undefined : providers[c.provider].endpoint(region))
       sdk = new S3Client({
-        region, endpoint, forcePathStyle: c.pathStyle,
+        region, endpoint, forcePathStyle: domain?.pathStyle ?? c.pathStyle,
+        bucketEndpoint: !!domain && !domain.pathStyle,
         credentials: { accessKeyId: c.accessKey, secretAccessKey: c.secretKey, sessionToken: c.token || undefined },
         maxAttempts: 2, followRegionRedirects: aws && !endpoint,
         requestHandler: new NodeHttpHandler({ connectionTimeout: 6000, socketTimeout: 90000 }),
         // Older S3 gateways do not understand the optional aws-chunked checksum trailer.
         ...(!aws && { requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED' })
       })
-      this.clients.set(region, sdk)
+      if (!domain) this.clients.set(region, sdk)
     }
     return sdk
   }
@@ -123,7 +128,49 @@ export class S3Store extends CloudStore implements Store {
   async remove(Bucket: string, Key: string) {
     await this.client(Bucket).send(new DeleteObjectCommand({ Bucket, Key }))
   }
-  async sign(Bucket: string, Key: string, expiresIn: number) {
-    return getSignedUrl(this.client(Bucket), new GetObjectCommand({ Bucket, Key }), { expiresIn })
+  async readAcl(ref: AclTarget): Promise<AclData> {
+    const Bucket = ref.bucket
+    const sdk = this.client(Bucket)
+    const result = ref.scope === 'bucket' ? await sdk.send(new GetBucketAclCommand({ Bucket }))
+      : await sdk.send(new GetObjectAclCommand({ Bucket, Key: ref.key }))
+    const acl = grantAcl(this.config.provider, ref, result)
+    if (this.config.provider === 'aws') {
+      // ACLs can be readable but disabled under BucketOwnerEnforced. Ownership
+      // controls require separate permission, so failure to read them is inconclusive.
+      const controls = await sdk.send(new GetBucketOwnershipControlsCommand({ Bucket })).catch(() => undefined)
+      if (controls?.OwnershipControls?.Rules?.some(r => r.ObjectOwnership === 'BucketOwnerEnforced')) {
+        acl.locked = '此桶启用了 Bucket owner enforced。ACL 已禁用，访问权限由策略控制。'
+      }
+    }
+    return acl
+  }
+  async writeAcl(ref: AclTarget, change: AclChange, current: AclData) {
+    const Bucket = ref.bucket
+    const sdk = this.client(Bucket)
+    const policy: AccessControlPolicy | undefined = change.mode === 'custom' ? {
+      Owner: { ID: current.owner },
+      Grants: change.grants!.map(g => ({
+        Grantee: g.kind === 'user' ? { Type: 'CanonicalUser', ID: g.id }
+          : { Type: 'Group', URI: groupUri(this.config.provider, g.id) },
+        Permission: g.permission
+      }))
+    } : undefined
+    if (ref.scope === 'bucket') {
+      await sdk.send(new PutBucketAclCommand({
+        Bucket, ...(policy ? { AccessControlPolicy: policy } : { ACL: change.mode as BucketCannedACL })
+      }))
+    } else {
+      await sdk.send(new PutObjectAclCommand({
+        Bucket, Key: ref.key, ...(policy ? { AccessControlPolicy: policy } : { ACL: change.mode as ObjectCannedACL })
+      }))
+    }
+  }
+  async sign(bucket: string, Key: string, expiresIn: number, domain?: AccessDomain) {
+    const client = this.client(bucket, domain)
+    // In SDK v3 bucketEndpoint expects the complete bucket URL as the Bucket
+    // argument. This signs the final Host and path, without rewriting the result.
+    const Bucket = domain && !domain.pathStyle ? domain.origin : bucket
+    try { return await getSignedUrl(client, new GetObjectCommand({ Bucket, Key }), { expiresIn }) }
+    finally { if (domain) client.destroy() }
   }
 }

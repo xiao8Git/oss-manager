@@ -1,6 +1,7 @@
 import OSS from 'ali-oss'
+import { aclOptions, type AclChange, type AclData, type AclTarget } from '../../shared/acl'
 import type { Readable } from 'node:stream'
-import { type Bucket, folder, type Page } from '../../shared/model'
+import { type AccessDomain, type Bucket, folder, type Page } from '../../shared/model'
 import { CloudStore, cleanEtag, isoDate, nextMarker, UserError, InvalidListing, type Multipart, type Store, type Query } from '../store'
 
 type ListBucketsResponse = {
@@ -10,15 +11,16 @@ type ListBucketsResponse = {
 }
 
 export class AliyunStore extends CloudStore implements Store {
-  private client(bucket = '') {
+  private client(bucket = '', domain?: AccessDomain) {
     const c = this.config
+    const endpoint = domain?.origin || c.endpoint
     const region = 'oss-' + this.region(bucket).replace(/^oss-/, '')
     return new OSS({
       accessKeyId: c.accessKey, accessKeySecret: c.secretKey,
       region, bucket: bucket || undefined, authorizationV4: true,
       ...(c.token && { stsToken: c.token }),
-      ...(c.endpoint && { endpoint: c.endpoint }),
-      secure: !c.endpoint.startsWith('http:'), cname: c.cname, timeout: 90000
+      ...(endpoint && { endpoint }),
+      secure: !endpoint.startsWith('http:'), cname: !!domain || c.cname, timeout: 90000
     })
   }
   async buckets() {
@@ -90,7 +92,25 @@ export class AliyunStore extends CloudStore implements Store {
   }
   async copy(bucket: string, from: string, to: string) { await this.client(bucket).copy(to, from) }
   async remove(bucket: string, key: string) { await this.client(bucket).delete(key) }
-  async sign(bucket: string, key: string, seconds: number) {
-    return this.client(bucket).signatureUrlV4('GET', seconds, {}, key)
+  async readAcl(ref: AclTarget): Promise<AclData> {
+    const sdk = this.client(ref.bucket)
+    // The Node SDK also returns owner and version headers omitted in @types.
+    const result = (ref.scope === 'bucket' ? await sdk.getBucketACL(ref.bucket) : await sdk.getACL(ref.key)) as {
+      acl: string; owner?: { id?: string }; res: { headers?: Record<string, string> }
+    }
+    const mode = aclOptions('aliyun', ref.scope).find(x => x === result.acl)
+    if (!mode) throw new UserError('OSS 返回了无法识别的 ACL。')
+    return { mode, owner: result.owner?.id || '', grants: [], versionId: result.res.headers?.['x-oss-version-id'] }
+  }
+  async writeAcl(ref: AclTarget, change: AclChange, current: AclData) {
+    const sdk = this.client(ref.bucket)
+    if (ref.scope === 'bucket') await sdk.putBucketACL(ref.bucket, change.mode as OSS.ACLType)
+    else {
+      // putACL accepts the object-only "default" preset and an optional versionId.
+      await sdk.putACL(ref.key, change.mode as OSS.ACLType, { versionId: current.versionId } as OSS.RequestOptions)
+    }
+  }
+  async sign(bucket: string, key: string, seconds: number, domain?: AccessDomain) {
+    return this.client(bucket, domain).signatureUrlV4('GET', seconds, {}, key)
   }
 }

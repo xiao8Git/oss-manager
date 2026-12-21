@@ -10,6 +10,7 @@ import type { Profiles } from './profiles'
 import type { Batch } from './transfers'
 import { validateBucketName, validateKey } from './validation'
 import { preview } from './preview'
+import { objectAddress } from '../shared/domains'
 
 const maxObjects = 10000
 const sum = (items: ObjectItem[]) => items.reduce((v, o) => v + o.size, 0)
@@ -87,8 +88,21 @@ export class Objects {
     }))
   }
   head(ref: ItemRef) { return this.profiles.access(ref, ref.key).head(ref.bucket, ref.key) }
-  sign(ref: Args<'sign'>) {
-    return this.profiles.access(ref, ref.key).sign(ref.bucket, ref.key, ref.seconds)
+  async link(ref: Args<'address'>, seconds?: number) {
+    const store = this.profiles.access(ref, ref.key)
+    if (ref.key.endsWith('/')) throw new UserError('请选择单个文件获取链接。')
+    const domain = this.profiles.domain(ref)
+    if (domain && !seconds) return objectAddress(domain, ref.bucket, ref.key)
+    // The SDK resolves service-specific hosts, ports and escaping locally.
+    // Never substitute a different host in an already signed URL.
+    const raw = await store.sign(ref.bucket, ref.key, seconds ?? 60, domain)
+    const parsed = new URL(raw)
+    if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.hash ||
+        (domain && (parsed.origin !== domain.origin ||
+          decodeURIComponent(parsed.pathname) !== '/' + (domain.pathStyle ? ref.bucket + '/' : '') + ref.key))) {
+      throw new UserError('生成的地址与所选域名或对象路径不一致，请检查域名和地址格式。')
+    }
+    return seconds ? raw : parsed.origin + parsed.pathname
   }
   preview(ref: ItemRef) { return preview(this.profiles.access(ref, ref.key), ref) }
   async write(ref: Args<'write'>) {

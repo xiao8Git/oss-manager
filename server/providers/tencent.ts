@@ -1,6 +1,8 @@
 import COS from 'cos-nodejs-sdk-v5'
+import type { AclChange, AclData, AclTarget } from '../../shared/acl'
+import { grantAcl, groupUri } from './grants'
 import type { Readable } from 'node:stream'
-import { folder, type ConnectionInput, type Page, type Bucket } from '../../shared/model'
+import { folder, type AccessDomain, type ConnectionInput, type Page, type Bucket } from '../../shared/model'
 import { CloudStore, cleanEtag, isoDate, nextMarker, UserError, InvalidListing, type Multipart, type Query, type Store } from '../store'
 
 export class TencentStore extends CloudStore implements Store {
@@ -97,10 +99,37 @@ export class TencentStore extends CloudStore implements Store {
     await this.client.putObjectCopy({ ...base, Key, CopySource })
   }
   async remove(bucket: string, Key: string) { await this.client.deleteObject({ ...this.base(bucket), Key }) }
-  async sign(bucket: string, Key: string, Expires: number) {
+  async readAcl(ref: AclTarget): Promise<AclData> {
+    const base = this.base(ref.bucket)
+    const result = ref.scope === 'bucket' ? await this.client.getBucketAcl(base)
+      : await this.client.getObjectAcl({ ...base, Key: ref.key })
+    const acl = grantAcl('tencent', ref, result)
+    if (ref.scope === 'object' && (result.ACL === 'default' || !result.Grants.length)) acl.mode = 'default'
+    return acl
+  }
+  async writeAcl(ref: AclTarget, change: AclChange, current: AclData) {
+    const params = {
+      ...this.base(ref.bucket),
+      ...(change.mode === 'custom' ? {
+        AccessControlPolicy: {
+          Owner: { ID: current.owner },
+          Grants: change.grants!.map(g => ({
+            Grantee: g.kind === 'user' ? { ID: g.id } : { URI: groupUri('tencent', g.id) },
+            Permission: g.permission
+          }))
+        }
+      } : { ACL: change.mode })
+    }
+    if (ref.scope === 'bucket') await this.client.putBucketAcl(params as COS.PutBucketAclParams)
+    else await this.client.putObjectAcl({ ...params, Key: ref.key } as COS.PutObjectAclParams)
+  }
+  async sign(bucket: string, Key: string, Expires: number, domain?: AccessDomain) {
+    const custom = domain && new URL(domain.origin)
     const url = await new Promise<string>((resolve, reject) => {
-      this.client.getObjectUrl({ ...this.base(bucket), Key, Expires, Sign: true }, (err, result) =>
-        err ? reject(err) : resolve(result.Url))
+      this.client.getObjectUrl({
+        ...this.base(bucket), Key, Expires, Sign: true,
+        ...(custom && { Domain: custom.host, Protocol: custom.protocol })
+      }, (err, result) => err ? reject(err) : resolve(result.Url))
     })
     // COS SDK v3 appends the session token verbatim. Preserve the rest of the
     // signed query exactly while escaping '+', '&' and other token characters.

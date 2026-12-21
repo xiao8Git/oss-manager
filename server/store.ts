@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { Bucket, ConnectionInput, Details, Page } from '../shared/model'
+import type { AccessDomain, Bucket, ConnectionInput, Details, Page } from '../shared/model'
+import type { AclChange, AclData, AclTarget } from '../shared/acl'
 
 export interface Query {
   prefix: string
@@ -24,7 +25,9 @@ export interface Store {
   put(bucket: string, key: string, body: Readable, options: StreamOptions): Promise<void>
   copy(bucket: string, from: string, to: string): Promise<void>
   remove(bucket: string, key: string): Promise<void>
-  sign(bucket: string, key: string, seconds: number): Promise<string>
+  sign(bucket: string, key: string, seconds: number, domain?: AccessDomain): Promise<string>
+  readAcl?(target: AclTarget): Promise<AclData>
+  writeAcl?(target: AclTarget, change: AclChange, current: AclData): Promise<void>
   close?(): void
 }
 export type Part = { partNumber: number; etag: string }

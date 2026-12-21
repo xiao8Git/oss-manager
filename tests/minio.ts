@@ -11,7 +11,7 @@ import { draft } from '../shared/providers'
 
 const exe = process.env.MINIO_EXE || resolve('.tools', process.platform === 'win32' ? 'minio.exe' : 'minio')
 export const hasMinio = existsSync(exe)
-export async function minio() {
+export async function minio(options: { virtualHost?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'clouddock-minio-'))
   const accessKey = 'local-test-' + randomBytes(4).toString('hex')
   const secretKey = randomBytes(20).toString('hex')
@@ -23,7 +23,10 @@ export async function minio() {
   const host = '127.0.0.1:' + addr.port
   await new Promise<void>(done => portServer.close(() => done()))
   const proc = spawn(exe, ['server', '--address', host, '--quiet', dir], {
-    windowsHide: true, env: { ...process.env, MINIO_BROWSER: 'off', MINIO_ROOT_USER: accessKey, MINIO_ROOT_PASSWORD: secretKey, MINIO_UPDATE: 'off' }
+    windowsHide: true, env: {
+      ...process.env, MINIO_BROWSER: 'off', MINIO_ROOT_USER: accessKey, MINIO_ROOT_PASSWORD: secretKey, MINIO_UPDATE: 'off',
+      ...(options.virtualHost && { MINIO_DOMAIN: 'localhost', MINIO_PUBLIC_IPS: '127.0.0.1' })
+    }
   })
   let log = ''
   proc.stderr.on('data', data => { log += data })

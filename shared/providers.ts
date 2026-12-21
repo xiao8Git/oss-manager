@@ -19,7 +19,7 @@ export const providers: Record<ProviderKind, Spec> = {
     name: '阿里云', product: 'OSS', scheme: 'oss', key: 'AccessKey ID', secret: 'AccessKey Secret',
     regions: ['cn-hangzhou', 'cn-shanghai', 'cn-beijing', 'cn-shenzhen', 'cn-guangzhou', 'cn-qingdao', 'cn-zhangjiakou', 'cn-chengdu', 'cn-hongkong', 'ap-southeast-1', 'us-west-1'],
     endpoint: r => 'https://oss-' + r.replace(/^oss-/, '') + '.aliyuncs.com',
-    hint: '可指定存储桶。使用自定义域名时，请在高级选项中开启 CNAME。'
+    hint: '可指定存储桶。仅用于对象链接的自定义域名可在进入存储桶后配置。'
   },
   tencent: {
     name: '腾讯云', product: 'COS', scheme: 'cos', key: 'SecretId', secret: 'SecretKey',

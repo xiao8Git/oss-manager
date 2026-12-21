@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { localId, type ConnectionInput, type Profile, type LocationRef, type Bucket } from '../shared/model'
+import { localId, type ConnectionInput, type Profile, type LocationRef, type Bucket, type DomainSettings } from '../shared/model'
+import { normalizedSettings } from '../shared/domains'
 import { providers } from '../shared/providers'
 import { UserError, type Store } from './store'
 import { LocalStore } from './providers/local'
@@ -10,13 +11,16 @@ import { AliyunStore } from './providers/aliyun'
 import { TencentStore } from './providers/tencent'
 import { HuaweiStore } from './providers/huawei'
 import { atomicJSON } from './disk'
-import { schemas, validate } from './validation'
+import { savedDomains, schemas, validate } from './validation'
 
 export interface Vault {
   seal(text: string): Promise<Buffer>
   open(data: Buffer): Promise<string>
 }
-type Session = { profile: Profile; store: Store; credentials?: ConnectionInput }
+type Session = {
+  profile: Profile; store: Store; credentials?: ConnectionInput
+  access: Map<string, DomainSettings>
+}
 type Saved = { id: string; sealed: string }
 const localProfile: Profile = {
   id: localId, name: '本地工作区', provider: 'local', region: '本机', endpoint: '', bucket: '', prefix: '',
@@ -36,7 +40,7 @@ function connect(input: ConnectionInput): Session {
     case 'huawei': store = new HuaweiStore(input); break
     default: store = new S3Store(input)
   }
-  return { profile, store, credentials: { ...input, id, keepCredentials: false } }
+  return { profile, store, credentials: { ...input, id, keepCredentials: false }, access: new Map() }
 }
 
 function normalize(input: ConnectionInput, previous?: Session): ConnectionInput {
@@ -88,7 +92,7 @@ export class Profiles {
   constructor(root: string, samples: string, private vault?: Vault) {
     mkdirSync(root, { recursive: true, mode: 0o700 })
     this.file = join(root, 'connections.json')
-    this.live.set(localId, { profile: localProfile, store: new LocalStore(join(root, 'objects'), samples) })
+    this.live.set(localId, { profile: localProfile, store: new LocalStore(join(root, 'objects'), samples), access: new Map() })
   }
   async load() {
     if (!this.vault || !existsSync(this.file)) return
@@ -103,9 +107,20 @@ export class Profiles {
     }
     for (const item of this.saved) {
       try {
-        const input = validate(schemas.save, JSON.parse(await this.vault.open(Buffer.from(item.sealed, 'base64'))))
+        const record = JSON.parse(await this.vault.open(Buffer.from(item.sealed, 'base64')))
+        const input = validate(schemas.save, record)
         if (!input.id || input.id !== item.id) throw new Error()
-        this.live.set(item.id, connect(normalize(input)))
+        const session = connect(normalize(input))
+        try {
+          for (const rule of savedDomains.parse(record.accessDomains ?? [])) {
+            if (!input.bucket || input.bucket === rule.bucket) {
+              session.access.set(rule.bucket, normalizedSettings(input.provider, rule))
+            }
+          }
+        } catch {
+          this.warnings.push('部分自定义域名配置无效，请在存储桶中重新设置。')
+        }
+        this.live.set(item.id, session)
       } catch {
         this.warnings.push('有一条已保存的连接无法解密，请使用原系统用户登录。')
       }
@@ -129,7 +144,41 @@ export class Profiles {
     if (this.session(ref.profileId).profile.readOnly) throw new UserError('此连接已开启只读模式，无法修改存储桶或对象。')
     return this.access(ref, key)
   }
-  buckets(id: string) { return enumerate(this.session(id)) }
+  async buckets(id: string) {
+    const session = this.session(id)
+    const buckets = await enumerate(session)
+    return buckets.map(b => {
+      const access = session.access.get(b.name)
+      return access ? { ...b, access } : b
+    })
+  }
+  domain(ref: LocationRef & { origin?: string }) {
+    const settings = this.session(ref.profileId).access.get(ref.bucket)
+    const origin = ref.origin ?? settings?.preferred
+    if (!origin) return
+    const entry = settings?.domains.find(x => x.origin === origin)
+    if (!entry) throw new UserError('该域名未配置在当前桶上，请刷新后重新选择。')
+    return entry
+  }
+  async setDomains(ref: LocationRef & DomainSettings) {
+    if (this.updating) throw new UserError('另一项连接操作正在进行中。')
+    this.access(ref)
+    const current = this.session(ref.profileId)
+    let settings: DomainSettings
+    try { settings = normalizedSettings(current.profile.provider, ref) }
+    catch (e) { throw new UserError((e as Error).message) }
+    const access = new Map(current.access)
+    if (settings.domains.length) access.set(ref.bucket, settings)
+    else access.delete(ref.bucket)
+    // This is local metadata only. Never reconnect, probe a URL or change the
+    // management client when setting up a link domain, even in read-only mode.
+    this.updating = true
+    try {
+      if (current.profile.remembered) await this.persistSession({ ...current, access })
+      current.access = access
+      return settings
+    } finally { this.updating = false }
+  }
   private async verify(input: ConnectionInput) {
     const c = normalize(input, input.id ? this.session(input.id) : undefined)
     const session = connect(c)
@@ -160,6 +209,16 @@ export class Profiles {
     if (sealed || items.length !== this.saved.length) atomicJSON(this.file, items)
     this.saved = items
   }
+  private async persistSession(session: Session) {
+    const { id, remembered } = session.profile
+    try {
+      const accessDomains = [...session.access].map(([bucket, settings]) => ({ bucket, ...settings }))
+      const data = remembered ? await this.vault!.seal(JSON.stringify({ ...session.credentials, accessDomains })) : undefined
+      this.persist(id, data?.toString('base64'))
+    } catch {
+      throw new UserError('无法安全保存连接。请检查系统凭证服务和数据目录权限。')
+    }
+  }
   async save(input: ConnectionInput) {
     if (this.updating) throw new UserError('另一项连接操作正在进行中。')
     if (input.remembered && !this.vault) throw new UserError('当前系统没有可用的凭证保护服务，请取消记住密钥。')
@@ -167,12 +226,18 @@ export class Profiles {
     try {
       const { session } = await this.verify(input)
       const id = session.profile.id
+      const previous = this.live.get(id)
+      if (previous && previous.profile.provider === session.profile.provider &&
+          previous.profile.endpoint === session.profile.endpoint && previous.profile.cname === session.profile.cname) {
+        for (const [bucket, access] of previous.access) {
+          if (!session.profile.bucket || session.profile.bucket === bucket) session.access.set(bucket, access)
+        }
+      }
       try {
-        const data = input.remembered ? await this.vault!.seal(JSON.stringify(session.credentials)) : undefined
-        this.persist(id, data?.toString('base64'))
-      } catch {
+        await this.persistSession(session)
+      } catch (e) {
         session.store.close?.()
-        throw new UserError('无法安全保存连接。请检查系统凭证服务和数据目录权限。')
+        throw e
       }
       this.live.get(id)?.store.close?.()
       this.live.set(id, session)

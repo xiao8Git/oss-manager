@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   ArrowRight, Check, ChevronDown, ChevronRight, ChevronsUpDown, CircleAlert, CloudCog, Copy, Ellipsis, Folder,
-  Info, ListTree, PencilLine, Plus, RefreshCw, Search, Star, Trash2, X
+  Globe, Info, ListTree, PencilLine, Plus, RefreshCw, Search, ShieldCheck, Star, Trash2, X
 } from 'lucide-react'
 import { formatTime, leaf, type Place, type Profile, type Bucket } from '../../shared/model'
 import { providers } from '../../shared/providers'
@@ -12,6 +12,8 @@ import type { Queue } from '../transfers'
 import { Brand, BucketIcon } from './icons'
 import { Btn, Empty, Field, IconButton, Menu, Modal, Notice, Spinner, type MenuItem } from './ui'
 import { FilePane } from './FilePane'
+import { DomainDialog } from './domains'
+import { AclDialog } from './acl'
 
 export type BrowserProps = {
   place: Place; profile: Profile; profiles: Profile[]; favorites: Place[]; favorite: (p: Place) => void
@@ -27,6 +29,8 @@ export type PaneProps = BrowserProps & {
   bucket: Bucket
   bucketMenu: (bucket: Bucket) => MenuItem[]
   bucketInfo: (bucket: Bucket) => void
+  manageDomains: () => void
+  bucketAcl: () => void
 }
 
 function Tree({ root, browse, depth = 0 }: { root: Place; browse: BrowserProps; depth?: number }) {
@@ -152,8 +156,10 @@ export function Browser(props: BrowserProps) {
   const { place, profile, go, notify, favorite, favorites, removeFavorites, back, forward } = props
   const [revision, setRevision] = useState(0)
   const [op, setOp] = useState<BucketOp>()
+  const [domainBucket, setDomainBucket] = useState<Bucket>()
+  const [aclBucket, setAclBucket] = useState<Bucket>()
   const reload = () => setRevision(n => n + 1)
-  const { data, loading, error } = useRequest(
+  const { data, loading, error, updateData } = useRequest(
     signal => call('buckets', { profileId: profile.id }, signal), [profile, revision])
   const buckets = data || []
   const current = buckets.find(x => x.name === place.bucket)
@@ -161,6 +167,10 @@ export function Browser(props: BrowserProps) {
     const p = { profileId: profile.id, bucket: b.name, prefix: profile.prefix }
     return [
       { label: '存储桶详情', icon: Info, action: () => setOp({ kind: 'info', bucket: b }) },
+      ...(profile.provider !== 'local' ? [
+        { label: '自定义域名', icon: Globe, action: () => setDomainBucket(b) },
+        { label: '桶 ACL', icon: ShieldCheck, action: () => setAclBucket(b) }
+      ] : []),
       { label: favorites.some(f => samePlace(f, p)) ? '取消收藏' : '收藏存储桶', icon: Star, action: () => favorite(p) },
       { label: '复制桶名称', icon: Copy, action: () => copyText(b.name).then(() => notify('已复制桶名称'), e => notify(message(e), 'error')) },
       ...(!profile.bucket && !profile.readOnly ? [{ label: '删除存储桶', icon: Trash2, divider: true, danger: true, action: () => setOp({ kind: 'delete', bucket: b }) }] : [])
@@ -177,6 +187,7 @@ export function Browser(props: BrowserProps) {
           {profile.provider !== 'local' && <Btn onClick={() => props.edit({ profile })}>编辑连接</Btn>}</div>
       </Empty></main> :
       place.bucket && current ? <FilePane key={JSON.stringify(place)} {...props} buckets={buckets} bucket={current}
+        manageDomains={() => setDomainBucket(current)} bucketAcl={() => setAclBucket(current)}
         bucketMenu={menu} bucketInfo={bucket => setOp({ kind: 'info', bucket })}/> :
       <main className="page scroll bucket-page">
         <div className="page-heading">
@@ -198,6 +209,14 @@ export function Browser(props: BrowserProps) {
             <Menu items={menu(b)}>{show => <IconButton label={b.name + ' 更多操作'} icon={Ellipsis} onClick={show}/>}</Menu>
           </div>)}</div>}
       </main>}
+    {domainBucket && <DomainDialog bucket={domainBucket} profile={profile} close={() => setDomainBucket(undefined)}
+      saved={access => {
+        updateData(bs => bs.map(b => b.name === domainBucket.name ? { ...b, access } : b))
+        setDomainBucket(undefined)
+        notify(access.domains.length ? '已保存访问域名' : '已恢复默认服务域名')
+      }}/>}
+    {aclBucket && <AclDialog profile={profile} target={{ profileId: profile.id, bucket: aclBucket.name, scope: 'bucket' }}
+      close={() => setAclBucket(undefined)}/>}
     {op && <BucketDialog op={op} profile={profile} close={() => setOp(undefined)} changed={name => {
       if (op.kind === 'delete') {
         removeFavorites(f => f.profileId === profile.id && f.bucket === op.bucket.name)
@@ -228,7 +247,8 @@ function BucketDialog({ op, profile, close, changed }: {
         <dt>服务商</dt><dd>{spec.name} {spec.product}</dd>
         <dt>地域</dt><dd>{bucket.region}</dd>
         <dt>创建时间</dt><dd>{formatTime(bucket.created)}</dd>
-        <dt>访问地址</dt><dd>{profile.endpoint || spec.endpoint(bucket.region) || '本机存储'}</dd>
+        <dt>管理地址</dt><dd>{profile.endpoint || spec.endpoint(bucket.region) || '本机存储'}</dd>
+        {profile.provider !== 'local' && <><dt>默认访问域名</dt><dd>{bucket.access?.preferred || '默认服务域名'}</dd></>}
         <dt>起始目录</dt><dd>/{profile.prefix}</dd>
       </dl>
     </Modal>

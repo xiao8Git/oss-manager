@@ -7,6 +7,7 @@ import { Objects } from './objects'
 import { Transfers, type ChooseDestination } from './transfers'
 import { schemas, validate } from './validation'
 import { UserError } from './store'
+import { Acls } from './acls'
 
 export type AppOptions = {
   root: string
@@ -14,12 +15,14 @@ export type AppOptions = {
   vault?: Vault
   choose?: ChooseDestination
   setDark?: (dark: boolean) => void
+  onObjectLink?: (url: string) => void
 }
 type Handlers = { [K in Method]: (input: Args<K>) => Promise<Result<K>> | Result<K> }
 export async function createApp(opts: AppOptions) {
   const profiles = new Profiles(opts.root, opts.samples, opts.vault)
   await profiles.load()
   const objects = new Objects(profiles)
+  const acls = new Acls(profiles)
   const transfers = new Transfers(profiles, objects, opts.choose)
   const uiFile = join(opts.root, 'preferences.json')
   let preferences: Preferences | undefined
@@ -32,6 +35,11 @@ export async function createApp(opts: AppOptions) {
   }
   const ensureIdle = (id?: string) => {
     if (id && transfers.busy(id)) throw new UserError('当前连接仍有传输任务，请完成或取消后重试。')
+  }
+  async function link(ref: Args<'address'>, seconds?: number) {
+    const url = await objects.link(ref, seconds)
+    opts.onObjectLink?.(url)
+    return url
   }
   const handlers: Handlers = {
     init: () => ({ profiles: profiles.list(), canRemember: profiles.canRemember, desktop: !!opts.choose, warnings: profiles.warnings, preferences }),
@@ -49,6 +57,9 @@ export async function createApp(opts: AppOptions) {
     save: x => { ensureIdle(x.id); return profiles.save(x) },
     forget: x => { ensureIdle(x.id); return profiles.forget(x.id) },
     buckets: x => profiles.buckets(x.profileId),
+    setDomains: x => profiles.setDomains(x),
+    getAcl: x => acls.read(x),
+    setAcl: x => acls.apply(x),
     createBucket: x => objects.createBucket(x),
     deleteBucket: x => objects.deleteBucket(x),
     list: x => objects.list(x),
@@ -56,7 +67,8 @@ export async function createApp(opts: AppOptions) {
     head: x => objects.head(x),
     preview: x => objects.preview(x),
     write: x => objects.write(x),
-    sign: x => objects.sign(x),
+    address: x => link(x),
+    sign: x => link(x, x.seconds),
     plan: x => objects.plan(x),
     remove: x => transfers.batch(x, task => objects.remove(x, task)),
     relocate: x => transfers.batch(x, task => objects.relocate(x, task)),

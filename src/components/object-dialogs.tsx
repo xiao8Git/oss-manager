@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowDownToLine, ArrowUp, ChevronRight, Copy, Folder, Link2, LoaderCircle, PencilLine, Save, Trash2
+  ArrowDownToLine, ArrowUp, ChevronRight, Copy, ExternalLink, Folder, Globe, Link2, LoaderCircle, PencilLine, Save, Trash2
 } from 'lucide-react'
-import { formatSize, formatTime, leaf, parentOf, type ObjectItem, type Mutation, type Place, type Profile, type Preview, type Job } from '../../shared/model'
+import { formatSize, formatTime, leaf, parentOf, type Bucket, type ObjectItem, type Mutation, type Place, type Profile, type Preview, type Job } from '../../shared/model'
 import { call, copyText, message } from '../api'
 import { objectPath, storageName, useRequest, type Toast } from '../state'
 import { ItemIcon } from './icons'
 import { Btn, Empty, Field, IconButton, Modal, Notice, Spinner } from './ui'
 
-export type ObjectAction = 'mkdir' | 'rename' | 'remove' | 'copy' | 'move' | 'info' | 'preview' | 'share'
+import { AclDialog } from './acl'
+
+export type ObjectAction = 'mkdir' | 'rename' | 'remove' | 'copy' | 'move' | 'info' | 'preview' | 'share' | 'address' | 'acl'
 export type ActionState = { kind: ObjectAction; items: ObjectItem[] }
 type Props = ActionState & {
+  bucket: Bucket; manageDomains: () => void
   place: Place; profiles: Profile[]; profile: Profile; close: () => void; notify: Toast
   download: (items: ObjectItem[]) => void; changed: (text: string, partial?: boolean) => void
 }
@@ -272,35 +275,70 @@ function InfoDialog(props: Props) {
 }
 
 function ShareDialog(props: Props) {
+  const [signed, setSigned] = useState(props.kind === 'share')
   const [seconds, setSeconds] = useState(3600)
+  // A domain edit invalidates generated URLs but keeps the chosen tab and TTL.
+  return <LinkPanel key={JSON.stringify(props.bucket.access)} {...props} {...{ signed, setSigned, seconds, setSeconds }}/>
+}
+
+function LinkPanel(props: Props & {
+  signed: boolean; setSigned: (value: boolean) => void; seconds: number; setSeconds: (value: number) => void
+}) {
+  const { signed, setSigned, seconds, setSeconds } = props
+  const { access } = props.bucket
+  const [origin, setOrigin] = useState(access?.preferred || '')
   const [url, setUrl] = useState('')
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  function reset() { setUrl(''); setCopied(false); setError('') }
+  useEffect(() => {
+    if (signed) return
+    const ctl = new AbortController()
+    call('address', { ...ref(props), origin }, ctl.signal).then(
+      link => { if (!ctl.signal.aborted) setUrl(link) },
+      e => { if (!ctl.signal.aborted) setError(message(e)) }
+    )
+    return () => ctl.abort()
+  }, [signed, origin])
   async function sign() {
     setBusy(true)
-    setError('')
-    try {
-      const link = await call('sign', { ...ref(props), seconds })
-      setUrl(link)
-    } catch (e) { setError(message(e)) }
+    reset()
+    try { setUrl(await call('sign', { ...ref(props), origin, seconds })) }
+    catch (e) { setError(message(e)) }
     finally { setBusy(false) }
   }
-  return <Modal title="获取临时链接" onClose={props.close} width={510} footer={<>
+  return <Modal title="获取对象链接" onClose={props.close} width={562} footer={<>
     <Btn onClick={props.close}>关闭</Btn>
-    {url ? <Btn tone="primary" icon={Copy} onClick={() => copyText(url).then(() => setCopied(true), e => setError(message(e)))}>
-      {copied ? '已复制' : '复制链接'}</Btn> : <Btn tone="primary" icon={Link2} onClick={sign} disabled={busy}>生成链接</Btn>}
+    {url && <Btn icon={ExternalLink} onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>打开链接</Btn>}
+    {signed && !url ? <Btn tone="primary" icon={Link2} onClick={sign} disabled={busy}>生成链接</Btn> :
+      <Btn tone="primary" icon={Copy} disabled={!url} onClick={() => copyText(url).then(() => setCopied(true), e => setError(message(e)))}>
+        {copied ? '已复制' : '复制链接'}</Btn>}
   </>}>
     <div className="stack">
       <Selected items={props.items}/>
-      <Field label="有效期">
-        <select value={seconds} disabled={busy} onChange={e => { setSeconds(Number(e.target.value)); setUrl(''); setCopied(false) }}>
-          <option value={300}>5 分钟</option><option value={900}>15 分钟</option>
+      <div className="link-modes">
+        <button aria-pressed={signed} disabled={busy} onClick={() => { if (!signed) { reset(); setSigned(true) } }}><Link2 size={15}/>签名地址</button>
+        <button aria-pressed={!signed} disabled={busy} onClick={() => { if (signed) { reset(); setSigned(false) } }}><Globe size={15}/>访问地址</button>
+      </div>
+      <div className="domain-choice">
+        <Field label="访问域名">
+          <select aria-label="访问域名" value={origin} disabled={busy} onChange={e => { reset(); setOrigin(e.target.value) }}>
+            <option value="">默认服务域名</option>
+            {access?.domains.map(d => <option key={d.origin} value={d.origin}>{d.origin}{d.pathStyle ? ' · 含桶名' : ''}</option>)}
+          </select>
+        </Field>
+        <Btn disabled={busy} onClick={props.manageDomains}>管理域名</Btn>
+      </div>
+      {signed && <Field label="有效期">
+        <select value={seconds} disabled={busy} onChange={e => { reset(); setSeconds(Number(e.target.value)) }}>
+          <option value={60}>1 分钟</option><option value={300}>5 分钟</option><option value={900}>15 分钟</option>
           <option value={3600}>1 小时</option><option value={86400}>1 天</option><option value={604800}>7 天</option>
         </select>
-      </Field>
-      {url && <textarea readOnly rows={4} value={url} onFocus={e => e.target.select()}/>}
-      <Notice tone="warn">持有链接的人可以在有效期内读取该对象。使用临时凭证时，链接会随凭证过期而失效。</Notice>
+      </Field>}
+      {url && <textarea className="link-output" aria-label="对象链接" readOnly rows={signed ? 4 : 2} value={url} onFocus={e => e.target.select()}/>}
+      {signed ? <Notice tone="warn">持有签名地址的人可在有效期内读取对象，请只使用可信域名。临时凭证过期后链接也会失效。</Notice> :
+        <Notice>访问地址不含签名。私有对象请使用签名地址，无需修改对象的访问权限。</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
     </div>
   </Modal>
@@ -380,6 +418,8 @@ export function ObjectDialog(props: Props) {
     case 'move': case 'copy': return <DestinationDialog {...props}/>
     case 'info': return <InfoDialog {...props}/>
     case 'preview': return <PreviewDialog {...props}/>
-    case 'share': return <ShareDialog {...props}/>
+    case 'share': case 'address': return <ShareDialog {...props}/>
+    case 'acl': return <AclDialog profile={props.profile} close={props.close}
+      target={{ scope: 'object', bucket: props.place.bucket, profileId: props.profile.id, key: props.items[0].key }}/>
   }
 }

@@ -8,7 +8,7 @@ CloudDock 提供 Windows x64 桌面版和本机浏览器版。界面参考 [ossb
 
 ## 第一次使用
 
-1. 登录 GitHub 后，在 [Build CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml) 中选择 `main` 上最近一次成功的构建，从 **Artifacts** 下载 `CloudDock-windows-x64`。解压后双击 `CloudDock-1.0.0-win-x64.exe`。便携版内置运行环境，首次启动会解压到临时目录。本版未签名，Windows 可能提示发布者未知。
+1. 登录 GitHub 后，在 [Build CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml) 中选择 `main` 上最近一次成功的构建，从 **Artifacts** 下载 `CloudDock-windows-x64`。解压后双击 `CloudDock-1.1.0-win-x64.exe`。便携版内置运行环境，首次启动会解压到临时目录。本版未签名，Windows 可能提示发布者未知。
 2. 默认打开**本地工作区**。示例文件在本机，可以试用预览、编辑、拖放、复制、重命名和打包下载。这里的修改会保留。没有云账号也可以操作。
 3. 点击右上角**新建连接**，选择服务商，填写连接名称、Region 和访问密钥。建议给不同账号起容易区分的名字，例如“生产只读”和“开发素材”。
 4. 填写该服务的 API Endpoint，或使用界面提示的默认地址。自定义地址只填协议、主机名、端口，不要附带目录、控制台页面或查询参数。优先选用 HTTPS。
@@ -36,7 +36,7 @@ CloudDock 提供 Windows x64 桌面版和本机浏览器版。界面参考 [ossb
 **地址与兼容性**
 
 - 多地域账号优先留空 Endpoint，使用内置地域规则。填写自定义地址后，访问会固定到该地址。不同的专网、网关或资源池可各建一个连接。
-- 阿里云和腾讯云使用桶绑定域名时，请同时指定桶名，在高级选项勾选 CNAME。普通地域域名无需开启此项。
+- 阿里云和腾讯云的高级选项 CNAME 仅用于让**管理请求**也走桶绑定域名，须同时指定桶名。如果只是想通过自己的域名访问文件，保留原有连接，在桶内设置[自定义域名](#自定义域名和签名地址)即可。
 - 路径风格会把桶名放在主机名后的路径中，适合使用 IP、端口或无泛域名解析的自建服务。关闭后依赖服务的域名规则和证书。
 - 京东云、天翼云预设使用 ListObjects V1。其余 S3 连接默认使用 V2。此开关只改变列举对象的 API 版本。S3 签名始终使用 V4，仅支持签名 V2 的服务暂不可用。
 - 读写都受云端权限和服务实现限制。只读模式由本机服务执行，限制当前连接的写入和删除。读取、下载、生成临时读取链接和复制到其他可写连接仍可使用。它不能替代云端 IAM 授权。
@@ -52,10 +52,43 @@ CloudDock 提供 Windows x64 桌面版和本机浏览器版。界面参考 [ossb
 | 下载 | 单个文件保留原文件名，多个文件或文件夹打包成 ZIP。桌面版弹出系统保存窗口，浏览器版使用浏览器下载 |
 | 传输任务 | 查看进度和速度，取消任务或重试失败项。偏好设置可调节同时执行的任务数，范围为 1 至 5 |
 | 对象管理 | 右键或打开行尾菜单，查看详情、复制路径、复制到、移动到、重命名或删除。目录操作包含所有子对象 |
-| 分享 | 云端文件可以生成带签名的临时读取链接。持有者可以在有效期内读取文件，临时凭证可能先于链接失效 |
+| 分享 | 在文件菜单选择“获取访问地址”或“获取签名地址”。可选择桶的自定义域名、复制链接或在浏览器打开 |
+| 权限 | 在桶操作菜单选择“桶 ACL”，或右键单个文件选择“对象 ACL”。检查当前权限后可进入变更确认 |
 | 存储桶 | 点击侧栏“存储桶”标题进入桶列表。未限定单桶的可写连接可以新建桶，删除空桶需输入完整桶名 |
 
 快捷键包括 `Enter` 打开、`Backspace` 返回上级、`/` 搜索、`Ctrl + L` 编辑路径、`F2` 重命名、`F5` 刷新、`Delete` 打开删除确认、`Esc` 取消选择。浏览器可能保留部分系统快捷键。
+
+## 自定义域名和签名地址
+
+1. 进入云端存储桶，在顶部或桶操作菜单中选择 **自定义域名**。添加已绑定的可信域名，例如 `files.example.com`，选择默认项后保存。每个连接的每个桶可分别保存最多 20 个域名。地址可带端口，省略协议时使用 HTTPS。请不要填写路径、账号、查询参数或片段。
+2. 域名直连一个桶时，文件地址形如 `https://files.example.com/images/a.png`。S3 兼容网关若要求在路径中指定桶，请勾选 **路径中包含桶名**，得到 `https://gateway.example.com/my-bucket/images/a.png`。此选项独立于管理连接的 Path Style。
+3. 在文件行点击链接图标，或右键选择 **获取签名地址**，选择访问域名和有效期，点击 **生成链接**。应用使用所选域名和对象路径调用服务商 SDK 签名。切换域名或有效期后需要重新生成。持有者可在授权范围和有效期内读取文件，临时凭证可能先失效。请勿把链接或安全令牌发给不可信的接收方。
+4. 使用 **访问地址** 可获取不带授权参数的链接，适合已允许访问的对象。若私有文件无法直接打开，可以改用签名地址，无需更改 ACL。随时可切换回 **默认服务域名**，也可移除自定义域名。移除配置不会撤销此前已发出的有效签名。
+
+域名只保存在本机。记住密钥的桌面连接会把域名随连接一起加密保存，临时连接的配置只保留至会话结束。配置和生成链接不会探测自定义站点、上传验证文件、改动云端 DNS 或证书，也不会改变原连接的列表、传输、预览和 ACL 请求地址。点击 **打开链接** 才会让浏览器访问该 URL。
+
+请预先配置域名绑定、解析和 HTTPS 证书。使用网关时请核对 Host、路径和签名查询参数能否按服务要求传递。独立的 CDN 鉴权和 CloudFront 签名需要单独配置。可参考[阿里云 OSS 自定义域名](https://help.aliyun.com/zh/oss/user-guide/access-buckets-via-custom-domain-names)、[腾讯云 COS 自定义源站域名](https://cloud.tencent.com/document/product/436/36638)、[华为云 OBS 域名](https://support.huaweicloud.com/intl/zh-cn/usermanual-obs/obs_03_0032.html)和 [AWS S3 虚拟托管](https://docs.aws.amazon.com/AmazonS3/latest/userguide/VirtualHosting.html)。
+
+[查看域名设置](docs/custom-domains.png) · [查看访问地址](docs/object-links.png)
+
+## 桶和对象的 ACL 管理
+
+打开 **桶 ACL** 或 **对象 ACL** 会读取当前资源的访问控制列表及所有者。支持的服务可选择预设权限，或通过 **自定义授权** 按账号 ID 和用户组添加、调整、移除授权。每条授权对应一种权限，同一账号需要多种权限时可添加多条。所有者的完全控制权限会保留。文件夹和多选不提供 ACL 操作。
+
+| 服务 | 支持范围 |
+| --- | --- |
+| [阿里云 OSS 桶](https://help.aliyun.com/zh/oss/developer-reference/manage-the-acl-of-a-bucket-2)和[对象](https://help.aliyun.com/zh/oss/developer-reference/putobjectacl) | 私有、公共读、公共读写。对象还可选择 `default` 继承桶权限 |
+| [腾讯云 COS](https://cloud.tencent.com/document/product/436/30752) | 预设和自定义授权。对象可恢复 `default`，不提供对象公共读写预设。指定账号时使用完整的 `qcs::cam::uin/主账号:uin/授权账号` |
+| [华为云 OBS](https://support.huaweicloud.com/sdk-nodejs-devg-obs/obs_29_0306.html) | 预设和自定义授权。原生 OBS 协议可在桶授权上配置传递，也可在对象 ACL 中选择继承 |
+| [AWS S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/acl-overview.html) | 支持 ACL 的通用桶可管理预设和自定义授权，账号使用规范用户 ID。检测到 Bucket owner enforced 时禁用编辑。不会代为启用 ACL 或关闭公共访问阻止 |
+| 京东云、天翼云及其他 S3 兼容服务 | 使用 S3 的 Get/Put Bucket ACL 和 Get/Put Object ACL。支持范围取决于具体资源池、权限和网关实现 |
+| [MinIO](https://docs.min.io/aistor/developers/s3-api-compatibility/) | 使用策略管理访问。在 MinIO 连接中提示接口限制，不将 ACL 操作转换为桶策略修改。本地示例不提供云端 ACL |
+
+**检查变更** 会显示目标、变更前后的权限和影响范围。切换到预设会替换原有授权列表，未列出的条目会被移除。公开写入等高风险授权需再输入完整桶名。只有点击 **确认修改** 后，应用才会重新读取 ACL、核对是否发生变化，并提交对应资源的 ACL 请求。提交后会回读结果，失败或不一致会提示核对。云端读写之间仍可能发生并发修改，请避免多人同时编辑同一资源。
+
+只读连接不能保存 ACL，限定起始目录的连接不能修改整个桶的权限。ACL 操作不上传、复制或删除文件，也不会递归改写桶内对象的 ACL。桶权限会影响依赖它的对象。不同服务对桶级读取和对象读取的定义不同，最终权限还受身份授权、桶策略、对象所有权和阻止公共访问等设置影响。
+
+[查看对象授权编辑器](docs/object-acl.png) · [查看桶权限确认页](docs/bucket-acl.png)
 
 ## 文件保护和使用边界
 
@@ -109,7 +142,7 @@ npm run desktop
 - 浏览器测试默认查找 Windows 常规安装路径的 Chrome。找不到时，可运行 `npx playwright install chromium` 安装测试浏览器。
 - MinIO 测试使用本机临时服务。将 [MinIO 服务端](https://github.com/minio/minio/blob/master/README.md) 可执行文件放到 `.tools/minio.exe` 或设置 `MINIO_EXE`，测试会用随机凭证和临时数据目录启动独立进程。未提供该文件时，依赖 MinIO 的用例会跳过。源码包和客户端都不包含 MinIO 服务端。
 - Windows 桌面集成测试也依赖 MinIO。打包后可执行 `$env:CLOUDDOCK_PACKAGED='1'` 再运行 `npm run test:e2e`，让桌面用例直接使用 `release/win-unpacked/CloudDock.exe`。测试使用独立数据目录。完成后可在当前终端运行 `Remove-Item Env:CLOUDDOCK_PACKAGED` 恢复默认行为。
-- 本版实测了本机 MinIO、浏览器流程、Windows 桌面加密和重启恢复。阿里云、腾讯云、华为云通过各自 SDK 与本机模拟响应核对。AWS、京东云、天翼云和其他 S3 预设使用本机 MinIO 验证兼容接口。未用公有云真实账号联网验收。接入生产数据前建议先用授权测试桶做一次上传、下载和清理测试。
+- 自动化测试覆盖本机 MinIO、浏览器流程、Windows 桌面加密和重启恢复。自定义域名测试用只读代理转发签名 GET，核对内容和 ETag。ACL 测试用独立的本机 HTTP 服务检查 SDK 发出的请求、越界保护和变更确认，不使用生产凭证或真实云端数据。公有云实际权限、资源池兼容性和域名绑定仍需在对应环境验证。
 
 ### 项目结构
 

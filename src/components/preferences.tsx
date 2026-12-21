@@ -1,6 +1,7 @@
 import { HardDrive, Keyboard, LockKeyhole, Moon, Sun, Monitor, Settings2, ShieldCheck } from 'lucide-react'
 import type { Settings } from '../state'
 import { Btn, CheckBox, Field, Modal, Notice } from './ui'
+import { version } from '../../package.json'
 
 export function Preferences({ settings, update, close, desktop }: {
   settings: Settings; update: (value: Partial<Settings>) => void; close: () => void; desktop: boolean
@@ -22,7 +23,7 @@ export function Preferences({ settings, update, close, desktop }: {
       </div>
       <h3><LockKeyhole size={17}/>数据与隐私</h3>
       <p className="muted">本地工作区的所有文件仅保存在当前用户的设备上。{desktop ? '记住密钥时使用系统提供的加密服务。' : '浏览器模式仅在本机服务运行期间保留访问密钥。'}</p>
-      <small>CloudDock v1.0.0 · {desktop ? '桌面版' : '浏览器版'}</small>
+      <small>CloudDock v{version} · {desktop ? '桌面版' : '浏览器版'}</small>
     </div>
   </Modal>
 }
@@ -41,6 +42,9 @@ export function Help({ close }: { close: () => void }) {
       <h3><ShieldCheck size={17}/>添加云连接</h3>
       <p>选择服务商，填写地域和密钥。若没有列出所有桶的权限，请填写指定存储桶。MinIO 应使用 S3 API 端口。临时凭证的安全令牌在高级选项内。</p>
       <Notice>云端读写和跨云复制可能产生请求与流量费用。跨桶操作经过本机中转，目标文件采用目标桶的默认权限和存储设置。</Notice>
+      <h3><LockKeyhole size={17}/>访问地址与权限</h3>
+      <p>在桶的操作菜单选择“自定义域名”，输入已绑定的域名。右键单个文件获取签名地址或普通访问地址。分享私有文件时建议使用短期签名地址。</p>
+      <p>在桶菜单查看桶 ACL，在文件菜单查看对象 ACL。修改前请核对完整授权列表和资源范围。只读连接仅能查看权限。</p>
       <h3><Keyboard size={17}/>文件浏览快捷键</h3>
       <div className="shortcuts">{keys.map(([label, key]) => <div key={key}>{label}<kbd>{key}</kbd></div>)}</div>
     </div>

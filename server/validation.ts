@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { providerIds, type Actions, type Method, type Upload } from '../shared/model'
 import { UserError } from './store'
+import { aclModes, permissions } from '../shared/acl'
 
 const plain = z.string().max(1024).refine(v => !/[\x00-\x1f\x7f]/.test(v))
 const id = z.string().regex(/^(?:local|[\da-f-]{36})$/i)
@@ -12,6 +13,18 @@ const prefix = path.refine(v => !v || v.endsWith('/'))
 const base = z.object({ profileId: id, bucket })
 const place = base.extend({ prefix })
 const item = base.extend({ key })
+const aclBucket = base.extend({ scope: z.literal('bucket') }).strict()
+const aclObject = item.extend({ scope: z.literal('object'), key: key.refine(v => !v.endsWith('/')) }).strict()
+const aclUpdate = {
+  confirmed: z.literal(true), confirmName: bucket.optional(), revision: z.string().regex(/^[a-f0-9]{64}$/),
+  change: z.object({
+    mode: z.enum(aclModes), delivered: z.boolean().optional(),
+    grants: z.array(z.object({
+      kind: z.enum(['user', 'group']), id: plain.min(1).max(256), permission: z.enum(permissions),
+      delivered: z.boolean().optional()
+    }).strict()).max(100).optional()
+  }).strict()
+}
 const picked = base.extend({ keys: z.array(key).min(1).max(1000) })
 const login = z.object({
   id: z.string().uuid().optional(), provider: z.enum(providerIds),
@@ -22,6 +35,12 @@ const login = z.object({
   pathStyle: z.boolean(), listV1: z.boolean(), cname: z.boolean(), remembered: z.boolean(),
   readOnly: z.boolean().default(false), keepCredentials: z.boolean().optional()
 })
+const origin = z.string().trim().max(512)
+const domainFields = {
+  domains: z.array(z.object({ origin: origin.min(1), pathStyle: z.boolean() })).max(20),
+  preferred: origin
+}
+export const savedDomains = z.array(z.object({ bucket, ...domainFields }))
 export const schemas: { [K in Method]: z.ZodType<Actions[K][0]> } = {
   init: z.undefined(),
   preferences: z.object({
@@ -33,12 +52,16 @@ export const schemas: { [K in Method]: z.ZodType<Actions[K][0]> } = {
   }),
   test: login, save: login, forget: z.object({ id: z.string().uuid() }),
   buckets: z.object({ profileId: id }), createBucket: base, deleteBucket: base,
+  setDomains: base.extend(domainFields),
+  getAcl: z.discriminatedUnion('scope', [aclBucket, aclObject]),
+  setAcl: z.discriminatedUnion('scope', [aclBucket.extend(aclUpdate), aclObject.extend(aclUpdate)]),
   list: place.extend({
     cursor: z.string().max(32768).optional(), limit: z.number().int().min(1).max(1000).optional(),
     search: plain.optional(), recursive: z.boolean().optional()
   }),
   mkdir: item, head: item, preview: item, write: item.extend({ text: z.string().max(1048576), etag: plain.optional() }),
-  sign: item.extend({ seconds: z.number().int().min(60).max(604800) }),
+  address: item.extend({ origin: origin.optional() }),
+  sign: item.extend({ seconds: z.number().int().min(60).max(604800), origin: origin.optional() }),
   plan: picked, remove: picked.extend({ revision: z.string().length(64), taskId: task.optional() }),
   relocate: picked.extend({ dest: place, fromPrefix: prefix, move: z.boolean(), rename: key.optional(), taskId: task.optional() }),
   download: picked.extend({ prefix, id: task }),
@@ -57,6 +80,9 @@ export function validate<T>(schema: z.ZodType<T>, raw: unknown): T {
   if (name === 'bucket') throw new UserError('桶名称无效，请填写纯桶名，不要包含协议或目录。')
   if (name === 'region') throw new UserError('请输入有效的地域代码，例如 cn-hangzhou。')
   if (name === 'name') throw new UserError('连接名称最长为 64 个字符。')
+  if (name === 'confirmed' || name === 'confirmName') throw new UserError('请确认 ACL 变更后再提交。')
+  if (name === 'scope' || name === 'change') throw new UserError('ACL 目标或授权条目无效，请检查后重试。')
+  if (['origin', 'domains', 'preferred'].includes(name)) throw new UserError('请检查域名格式，每个存储桶最多保存 20 个域名。')
   throw new UserError('参数无效，请检查填写的内容后重试。')
 }
 

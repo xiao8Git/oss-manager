@@ -37,7 +37,10 @@ export function useRequest<T>(load: (signal: AbortSignal) => Promise<T>, depende
     )
     return () => controller.abort()
   }, dependencies)
-  return result
+  function updateData(map: (value: T) => T) {
+    setResult(prev => prev.data == null ? prev : { ...prev, data: map(prev.data) })
+  }
+  return { ...result, updateData }
 }
 export const sameBucket = (a: LocationRef, b: LocationRef) => a.profileId === b.profileId && a.bucket === b.bucket
 export const samePlace = (a: Place, b: Place) => sameBucket(a, b) && a.prefix === b.prefix

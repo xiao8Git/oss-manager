@@ -167,7 +167,7 @@ export function ConnectionDialog({ value, canRemember, close, saved }: {
           <div className="check-row">
             {(isS3(form.provider) || form.provider === 'huawei') && <CheckBox checked={form.pathStyle} onChange={e => set({ pathStyle: e.target.checked })}>路径风格访问（Path Style）</CheckBox>}
             {isS3(form.provider) && <CheckBox checked={form.listV1} onChange={e => set({ listV1: e.target.checked })}>使用 ListObjects V1</CheckBox>}
-            {['aliyun', 'tencent'].includes(form.provider) && <CheckBox checked={form.cname} onChange={e => set({ cname: e.target.checked })}>使用桶绑定的自定义域名（CNAME）</CheckBox>}
+            {['aliyun', 'tencent'].includes(form.provider) && <CheckBox checked={form.cname} onChange={e => set({ cname: e.target.checked })}>管理请求使用桶绑定域名（CNAME）</CheckBox>}
           </div>
         </More>
         <div className="check-row">

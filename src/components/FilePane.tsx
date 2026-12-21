@@ -3,7 +3,7 @@ import {
   ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpDown, ArrowUpFromLine,
   ChevronDown, ChevronLeft, ChevronRight, CircleAlert, ClipboardCopy, Copy, Ellipsis, Eye, FileSearch,
   FolderInput, FolderOpen, FolderPlus, Folders, Grid2x2, Info, Link2, List, ListFilter,
-  MapPin, PencilLine, RefreshCw, Search, Star, Trash2, UploadCloud, X
+  Globe, MapPin, PencilLine, RefreshCw, Search, ShieldCheck, Star, Trash2, UploadCloud, X
 } from 'lucide-react'
 import { formatSize, formatTime, leaf, parentOf, type ObjectItem } from '../../shared/model'
 import { call, copyText, message } from '../api'
@@ -135,7 +135,11 @@ export function FilePane(pane: PaneProps) {
     const list: MenuItem[] = []
     if (single && full) list.push({ label: x.folder ? '打开文件夹' : '预览', icon: x.folder ? FolderOpen : Eye, action: () => open(x) })
     if (full) list.push({ label: '下载', icon: ArrowDownToLine, action: () => download(values) })
-    if (single && !x.folder && !local) list.push({ label: '获取临时链接', icon: Link2, action: () => show('share', values) })
+    if (single && !x.folder && !local) list.push(
+      { label: '获取签名地址', icon: Link2, action: () => show('share', values) },
+      { label: '获取访问地址', icon: Globe, action: () => show('address', values) },
+      { label: '对象 ACL', icon: ShieldCheck, action: () => show('acl', values) }
+    )
     if (single) list.push({ label: '复制对象路径', icon: ClipboardCopy, action: () => copyKey(x) })
     if (single && x.folder) {
       const f = { ...place, prefix: x.key }
@@ -187,6 +191,12 @@ export function FilePane(pane: PaneProps) {
       <span className="region-tag"><MapPin size={13}/>{bucket.region}</span>
       {readOnly && <span className="tag blue">只读</span>}
       <div className="spacer"/>
+      {!local && <>
+        <Btn icon={Globe} tone="quiet" onClick={pane.manageDomains} title={bucket.access?.preferred || '设置访问与签名域名'}>
+          自定义域名{!!bucket.access?.domains.length && <span className="domain-count">{bucket.access.domains.length}</span>}
+        </Btn>
+        <Btn icon={ShieldCheck} tone="quiet" onClick={pane.bucketAcl}>桶 ACL</Btn>
+      </>}
       <Btn icon={Info} tone="quiet" onClick={() => bucketInfo(bucket)}>桶详情</Btn>
       <Menu items={bucketMenu(bucket)}>{openMenu => <IconButton label="存储桶操作" icon={Ellipsis} onClick={openMenu}/>}</Menu>
     </div>
@@ -309,7 +319,8 @@ export function FilePane(pane: PaneProps) {
           onClick={() => setCursors(c => [...c, listing.data!.next!])}/>
       </div>
     </div>
-    {action && <ObjectDialog {...action} {...{ place, profiles, profile, notify, changed, download }} close={() => setAction(undefined)}/>}
+    {action && <ObjectDialog {...action} {...{ place, profiles, profile, bucket, notify, changed, download }}
+      manageDomains={pane.manageDomains} close={() => setAction(undefined)}/>}
     {files && <UploadDialog initial={files} place={place} profile={profile} close={() => setFiles(undefined)}
       submit={(list, overwrite) => { queue.addUploads(place, list, overwrite); setFiles(undefined) }}/>}
     {contextMenu && <Popup {...contextMenu} close={() => setContextMenu(undefined)}/>}

@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { Readable } from 'node:stream'
 import { buffer } from 'node:stream/consumers'
-import { draft } from '../shared/providers'
+import { draft, isS3 } from '../shared/providers'
 import { providerIds } from '../shared/model'
 import { AliyunStore } from '../server/providers/aliyun'
 import { TencentStore } from '../server/providers/tencent'
@@ -134,8 +134,8 @@ test('连接探测拒绝返回网页的控制台地址，同时允许真正的�
   }
 })
 
-test('各预设的临时链接使用正确地域、桶名、对象路径以及完整的临时令牌', async () => {
-  const key = '目录/文件 #1+%.png'
+test('全部服务的默认与自定义域名签名保留桶名、对象路径、端口和临时令牌', async () => {
+  const key = '目录/文件 #1+%?!.png'
   const token = 'test-token+abc/123=='
   const domains = {
     aliyun: bucket + '.oss-cn-hangzhou.aliyuncs.com',
@@ -153,6 +153,21 @@ test('各预设的临时链接使用正确地域、桶名、对象路径以及�
       jdcloud: S3Store, ctyun: S3Store, aws: S3Store, minio: S3Store, s3: S3Store }[provider]
     const store: Store = new providerClass(c)
     try {
+      for (const origin of ['https://files.example.com', 'http://files.example.com:8080']) {
+        const custom = new URL(await store.sign(bucket, key, 300, { origin, pathStyle: false }))
+        assert.equal(custom.origin, origin, provider)
+        assert.equal(decodeURIComponent(custom.pathname), '/' + key, provider)
+        assert.ok([...custom.searchParams.values()].includes(token), provider)
+        assert.ok([...custom.searchParams.keys()].some(k => /signature/i.test(k)), provider)
+        assert.ok(!custom.href.includes(config.secretKey))
+        if (isS3(provider)) {
+          const path = new URL(await store.sign(bucket, key, 300, { origin, pathStyle: true }))
+          assert.equal(path.origin, origin, provider)
+          assert.equal(decodeURIComponent(path.pathname), '/' + bucket + '/' + key, provider)
+          assert.equal(path.searchParams.get('X-Amz-Expires'), '300')
+          assert.match(path.searchParams.get('X-Amz-SignedHeaders')!, /host/)
+        }
+      }
       const signed = new URL(await store.sign(bucket, key, 3600))
       assert.equal(signed.host, domains[provider], provider)
       assert.equal(decodeURIComponent(signed.pathname), '/' + (c.pathStyle ? bucket + '/' : '') + key, provider)

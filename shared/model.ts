@@ -1,3 +1,5 @@
+import type { AclRef, AclChange, AclSnapshot } from './acl'
+
 export const providerIds = ['aliyun', 'tencent', 'huawei', 'jdcloud', 'ctyun', 'aws', 'minio', 's3'] as const
 export type Provider = typeof providerIds[number]
 export type ProviderKind = Provider | 'local'
@@ -29,7 +31,10 @@ export interface Bucket {
   name: string
   region: string
   created?: string
+  access?: DomainSettings
 }
+export type AccessDomain = { origin: string; pathStyle: boolean }
+export type DomainSettings = { domains: AccessDomain[]; preferred: string }
 export interface LocationRef {
   profileId: string
   bucket: string
@@ -89,6 +94,9 @@ export interface Actions {
   save: [ConnectionInput, Profile]
   forget: [{ id: string }, void]
   buckets: [{ profileId: string }, Bucket[]]
+  setDomains: [LocationRef & DomainSettings, DomainSettings]
+  getAcl: [AclRef, AclSnapshot]
+  setAcl: [AclRef & { change: AclChange; revision: string; confirmed: true; confirmName?: string }, { state?: AclSnapshot; warning?: string }]
   createBucket: [LocationRef, Bucket]
   deleteBucket: [LocationRef, void]
   list: [Listing, Page]
@@ -96,7 +104,8 @@ export interface Actions {
   head: [ItemRef, Details]
   preview: [ItemRef, Preview]
   write: [ItemRef & { text: string; etag?: string }, void]
-  sign: [ItemRef & { seconds: number }, string]
+  address: [ItemRef & { origin?: string }, string]
+  sign: [ItemRef & { seconds: number; origin?: string }, string]
   plan: [Picked, Plan & { revision: string }]
   remove: [Picked & { revision: string; taskId?: string }, Mutation]
   relocate: [Relocation, Mutation]

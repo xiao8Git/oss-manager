@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { prepareRelease } from '../scripts/prepare-release.mjs'
+
+const { version } = JSON.parse(await readFile('package.json', 'utf8'))
+const tag = 'v' + version
+const base = 'CloudDock-' + version
+const dmg = base + '-mac-universal.dmg'
+const exe = base + '-win-x64.exe'
+const source = base + '-source.zip'
+const sums = 'SHA256SUMS.txt'
+const checksum = (name, data) => createHash('sha256').update(data).digest('hex') + '  ' + name + '\n'
+
+async function fixture(t) {
+  const root = await mkdtemp(join(tmpdir(), 'clouddock-release-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const mac = join(root, 'CloudDock-macos-universal')
+  const win = join(root, 'CloudDock-windows-x64')
+  for (const [dir, file, zip] of [[mac, dmg, 'mac zip'], [win, exe, 'win zip']]) {
+    await mkdir(dir)
+    await writeFile(join(dir, file), file)
+    await writeFile(join(dir, source), zip)
+    await writeFile(join(dir, sums), checksum(file, file) + checksum(source, zip))
+  }
+  return { root, mac, win, out: join(root, 'publish') }
+}
+
+test('发布 · 保留两个安装包和一份源码，为三个文件生成统一校验清单', async t => {
+  const { root, mac, out } = await fixture(t)
+  await writeFile(join(mac, 'unexpected.txt'), 'not a release asset')
+  await prepareRelease(tag, root, out)
+  assert.deepEqual((await readdir(out)).sort(), [dmg, exe, source, sums].sort())
+  assert.equal(await readFile(join(out, sums), 'utf8'),
+    checksum(dmg, dmg) + checksum(exe, exe) + checksum(source, 'mac zip'))
+  await assert.rejects(prepareRelease(tag, root, out), { code: 'EEXIST' })
+})
+
+test('发布 · 版本不匹配、安装包损坏或缺失时禁止发布', async t => {
+  const { root, mac, win, out } = await fixture(t)
+  await assert.rejects(prepareRelease(tag + '-wrong', root, out), /version tag/)
+  await writeFile(join(win, exe), 'corrupt')
+  await assert.rejects(prepareRelease(tag, root, out), /Checksum mismatch/)
+  await rm(join(mac, dmg))
+  await assert.rejects(prepareRelease(tag, root, out), { code: 'ENOENT' })
+  await assert.rejects(readdir(out), { code: 'ENOENT' })
+})

@@ -16,7 +16,7 @@
     "package:win": "node scripts/package.mjs win",
     "package:mac": "node scripts/package.mjs mac",
     "source": "node scripts/source.mjs",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test tests/*.test.ts tests/*.test.mjs",
     "test:e2e": "playwright test",
     "assets": "node scripts/assets.mjs",
     "verify": "npm run build && npm test && npm run test:e2e"

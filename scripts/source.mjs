@@ -7,7 +7,7 @@ import yazl from 'yazl'
 
 const meta = JSON.parse(await readFile('package.json', 'utf8'))
 const base = meta.productName + '-' + meta.version
-const files = ['.gitattributes', '.gitignore', '.github/workflows/build.yml',
+const files = ['.gitattributes', '.gitignore', '.github/workflows/build.yml', '.github/workflows/release.yml',
   'README.md', 'package.json', 'package-lock.json', 'index.html',
   'tsconfig.json', 'vite.config.mts', 'playwright.config.ts']
 const extensions = new Set(['.ts', '.tsx', '.mts', '.mjs', '.css', '.svg', '.ico', '.png', '.jpg', '.md'])

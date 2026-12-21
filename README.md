@@ -8,12 +8,12 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 
 ## 下载安装
 
-登录 GitHub，在 [Build CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml) 中选择包含对应平台的成功构建，从 **Artifacts** 下载并解压。自己从源码打包时，安装文件位于项目的 `release` 目录。
+在 [GitHub Releases](https://github.com/xiao8Git/oss-manager/releases/latest) 的 **Assets** 中按系统选择安装包。每版还提供源码 ZIP 和 `SHA256SUMS.txt`。自己从源码打包时，安装文件位于项目的 `release` 目录。
 
-| 系统 | 构建产物 | 安装与启动 |
+| 系统 | v1.1.0 下载 | 安装与启动 |
 | --- | --- | --- |
-| macOS 13 或更高版本 | `CloudDock-macos-universal` | 打开 `CloudDock-1.1.0-mac-universal.dmg`，将 `CloudDock.app` 拖到「应用程序」，推出磁盘映像后从「应用程序」启动。Apple 芯片和 Intel 共用同一个安装包 |
-| Windows x64 | `CloudDock-windows-x64` | 双击 `CloudDock-1.1.0-win-x64.exe`。首次启动会解压到临时目录。便携版未签名，Windows 可能提示发布者未知 |
+| macOS 13 或更高版本 | [通用版 DMG](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.0/CloudDock-1.1.0-mac-universal.dmg) | 打开 DMG，将 `CloudDock.app` 拖到「应用程序」，推出磁盘映像后从「应用程序」启动。Apple 芯片和 Intel 共用同一个安装包 |
+| Windows x64 | [便携版 EXE](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.0/CloudDock-1.1.0-win-x64.exe) | 双击 EXE。首次启动会解压到临时目录。便携版未签名，Windows 可能提示发布者未知 |
 
 Mac 版使用本地临时签名（ad hoc），未使用 Developer ID 签名，也未经过 Apple 公证。从网络下载后，macOS 可能阻止首次打开。请先核对来源和下方的 SHA-256 校验值，确认可信后参考 [Apple 的打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。无需关闭系统安全保护。
 
@@ -130,16 +130,33 @@ Mac 版使用本地临时签名（ad hoc），未使用 Developer ID 签名，�
 - 仅本次会话的连接关闭后需要重新输入密钥。浏览器版的退出指停止本机服务进程，关闭标签页并不会停止该进程。浏览器版默认的本地文件目录为 `~/.clouddock/web`，偏好和路径收藏使用当前浏览器存储。
 - 两种模式均只监听 `127.0.0.1`。桌面版另有随机会话校验。浏览器版面向可信的单用户本机，没有独立账号登录，请勿将端口暴露到网络或部署到共享主机。
 
-## GitHub Actions 构建
+## GitHub Actions 构建与发布
 
 [工作流配置](.github/workflows/build.yml) 会在向 `main` 推送、向 `main` 发起或更新拉取请求、推送 `v*` 标签时运行。有仓库写入权限的人也可以在 Actions 页面使用 **Run workflow** 选择分支并手动构建。
 
 工作流分别在 macOS 和 Windows 上安装锁定的依赖，检查类型，编译项目，运行后端与 MinIO 集成测试，打包后再测试浏览器和桌面应用。macOS 任务还会检查主程序和 Electron 框架是否同时包含 arm64、x86_64，验证签名、DMG 和 SHA-256 校验值。首次运行会从固定版本的 Go 模块编译 MinIO，后续构建可复用缓存。测试只使用本机临时服务，无需配置云账号或 GitHub Secrets。
 
-各平台测试通过后，工作流将对应的 DMG 或 EXE、源码 ZIP 和 `SHA256SUMS.txt` 一起上传，保留 30 天。推送标签也只生成构建产物，不会自动发布 GitHub Release。下载解压后，在解压目录中核对文件。
+各平台测试通过后，工作流将安装包、源码 ZIP 和校验清单上传到 Actions 的 **Artifacts**，保留 30 天。登录 GitHub 后即可下载 `CloudDock-macos-universal` 或 `CloudDock-windows-x64`。
 
-- macOS 终端执行 `shasum -a 256 -c SHA256SUMS.txt`，两个文件都应显示 `OK`。
-- Windows PowerShell 执行 `Get-FileHash -Algorithm SHA256 .\CloudDock-*`，与校验文件中的同名记录核对。
+### 发布新版本
+
+先在 `package.json` 和 `package-lock.json` 中同步版本号，将改动提交并推送到 `main`。确认要发布的提交后，推送相同版本的标签。例如，版本号为 `1.2.0` 时可以执行以下命令。
+
+```sh
+git tag -a v1.2.0 -m "本次更新说明"
+git push origin v1.2.0
+```
+
+两个平台的构建和测试都成功后，[发布工作流](.github/workflows/release.yml) 会核对标签、提交和文件哈希，上传 DMG、EXE、一份源码 ZIP 和统一的 `SHA256SUMS.txt`。带注释的标签使用标签说明作为发布说明，轻量标签使用 GitHub 自动生成的说明。带预发布后缀的标签（如 `v1.2.0-rc.1`）会标记为预发布。已有的 Release 不会被覆盖。
+
+如需将同一提交已有的构建发布到尚未发布的标签，在 **Actions → Publish CloudDock → Run workflow** 选择 `main`，填写版本标签和构建页面网址中 `runs/` 后的数字 ID。该入口只接受本仓库 `main` 推送触发并已成功的 Build CloudDock 构建，要求标签指向该次构建的提交，且版本与当前 `package.json` 一致。
+
+### 核对下载文件
+
+下载同一版本的 `SHA256SUMS.txt`，将以下命令的结果与清单中的同名记录核对。
+
+- macOS 终端执行 `shasum -a 256 CloudDock-*-mac-universal.dmg`。
+- Windows PowerShell 执行 `Get-FileHash -Algorithm SHA256 .\CloudDock-*-win-x64.exe`。
 
 ## 从源码启动
 

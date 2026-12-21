@@ -32,12 +32,22 @@ base64 -i "/path/to/AuthKey_XXXXXXXXXX.p8" | pbcopy
 
 在同一环境的 **Environment variables** 中添加 `MAC_SIGNING_REQUIRED`，值为 `true`，即可要求每次发布都通过签名和公证。未设置或设为 `false` 时，仅在 5 个 Secret 全部为空的情况下保留原有临时签名发布，并在任务摘要和发布说明中标明。只配置了一部分、证书无效或公证失败都会中止发布。
 
+推送版本标签时，构建工作流会按名称向发布工作流传递这五项密钥。签名任务从 `macos-signing` 环境读取它们，无需在仓库级别重复添加。详见 [GitHub 对可复用工作流环境密钥的说明](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)。
+
 ## 三、先验证，再发布
 
 1. 打开 [Publish CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/release.yml)，选择 **Run workflow** 和 `main`。填写版本标签和同一提交上成功的 `main` 构建 ID。构建文件需要仍在 30 天保留期内。
 2. 保持 `verify_only` 勾选。验证模式使用当前工作流和标签对应提交的版本信息，因此 `main` 升级后仍可验证旧标签。例如，原文件未过期时可用标签 `v1.1.0` 和 [构建 ID 50749906199](https://github.com/xiao8Git/oss-manager/actions/runs/50749906199)。配置完整后会向 Apple 提交 DMG，生成保留 7 天的 `CloudDock-release-*` 构建产物，不会新建或改动 Release。
 3. 查看任务摘要。确认显示 Developer ID 签名、Apple 公证、票据和 Gatekeeper 检查均通过。单独看到工作流成功不能证明已公证，未配置时摘要会明确标出临时签名。
 4. 正式发布时更新版本、提交并推送对应的 `v*` 标签，见 [发布新版本](../README.md#发布新版本)。已发布的版本不会自动替换。原始 Actions 测试包仍为临时签名，最终安装包以 Releases 中的 DMG 为准。
+
+### 标签构建通过后签名失败
+
+修好签名配置或工作流后，打开 [Build CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml) 的 **Run workflow**，选择 `main`。填写原标签 `retry_tag` 和原标签构建的 `retry_run_id`。这会重新签名、公证并**正式发布**。两个输入留空时只运行普通构建。
+
+仅当原标签仍指向同一提交、同一次构建的双平台任务均成功、只有签名步骤失败且发布任务跳过时，才能使用此入口。原产物须未过期，目标 Release 须不存在。工作流会复核文件校验值并强制要求签名和公证通过，沿用原标签和原始构建产物。
+
+### 签名过程和本机复核
 
 签名任务会先校验两个平台的原始产物，在一次性钥匙串中导入证书，将它加入运行器的钥匙串搜索列表，并用 `codesign --dryrun` 确认私钥可用。通过后开启 Hardened Runtime，签名 Electron 内嵌组件、应用和磁盘映像，再恢复原搜索列表。按 [Apple 分发指南](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)，只提交最外层 DMG。Apple 返回 `Accepted` 后，任务会附加并验证公证票据、检查 Gatekeeper、重新生成校验值。写入 Releases 的任务独立运行，不接收 Apple 私钥。
 

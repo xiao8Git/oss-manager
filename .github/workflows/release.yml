@@ -12,25 +12,35 @@ on:
         description: Successful Build CloudDock run ID on main for the tagged commit
         required: true
         type: string
+      verify_only:
+        description: Verify and stage the files without publishing or changing a Release
+        type: boolean
+        default: true
 
 permissions:
   actions: read
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  BUILD_RUN: ${{ inputs.run_id || github.run_id }}
+
 jobs:
-  publish:
+  stage:
     if: >-
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      TAG: ${{ inputs.tag || github.ref_name }}
-      BUILD_RUN: ${{ inputs.run_id || github.run_id }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: macos-signing
+    outputs:
+      artifact: ${{ steps.files.outputs.artifact }}
+      signed: ${{ steps.sign.outputs.signed }}
+      commit: ${{ steps.source.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,8 +48,10 @@ jobs:
           fetch-depth: 0
 
       - name: Verify tag and build provenance
+        id: source
         env:
           GH_TOKEN: ${{ github.token }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ && "$BUILD_RUN" =~ ^[0-9]+$ ]]
           sha=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
@@ -56,10 +68,15 @@ jobs:
             echo "::error::The supplied build does not match the tagged commit."
             exit 1
           fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if [[ "$VERIFY_ONLY" != true ]] && gh release view "$TAG" >/dev/null 2>&1; then
             echo "::error::Release $TAG already exists. Leaving its assets unchanged."
             exit 1
           fi
+          echo "commit=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
 
       - name: Download both tested artifacts
         env:
@@ -71,17 +88,87 @@ jobs:
       - name: Verify both platforms and assemble release files
         run: |
           node scripts/prepare-release.mjs "$TAG" artifacts publish
+          (cd publish && shasum -a 256 -c SHA256SUMS.txt)
+          npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Sign macOS app and DMG, notarize and staple
+        id: sign
+        env:
+          MAC_CERTIFICATE_P12_BASE64: ${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          MAC_SIGNING_REQUIRED: ${{ vars.MAC_SIGNING_REQUIRED }}
+        run: bash scripts/sign-macos.sh publish/CloudDock-*-mac-universal.dmg
+
+      - name: Record final checksums after stapling
+        id: files
+        env:
+          SIGNED: ${{ steps.sign.outputs.signed }}
+        working-directory: publish
+        run: |
+          shasum -a 256 CloudDock-*.dmg CloudDock-*.exe CloudDock-*-source.zip > SHA256SUMS.txt
+          shasum -a 256 -c SHA256SUMS.txt
+          echo "artifact=CloudDock-release-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          if [[ "$SIGNED" == true ]]; then
+            echo "macOS • Developer ID 签名、Apple 公证、票据和 Gatekeeper 检查均通过。" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "macOS • 临时签名，未配置 Apple 公证。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Stage verified files for publication or inspection
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.files.outputs.artifact }}
+          path: publish/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    needs: stage
+    if: needs.stage.result == 'success' && (github.event_name == 'push' || !inputs.verify_only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Download verified release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.stage.outputs.artifact }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --dir publish --name "$ARTIFACT"
           (cd publish && sha256sum --check SHA256SUMS.txt)
 
       - name: Publish installers, source and checksums
         env:
           GH_TOKEN: ${{ github.token }}
+          BUILT: ${{ needs.stage.outputs.commit }}
+          SIGNED: ${{ needs.stage.outputs.signed }}
         run: |
-          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" != "$(git rev-parse "refs/tags/$TAG^{commit}")" ]]; then
+          if [[ -z "$BUILT" || "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" != "$BUILT" ]]; then
             echo "::error::The tag moved during publication."
             exit 1
           fi
-          flags=(--generate-notes)
-          if [[ "$(git cat-file -t "refs/tags/$TAG")" == tag ]]; then flags=(--notes-from-tag); fi
+          if [[ "$SIGNED" == true ]]; then
+            echo "macOS 通用版已通过 Developer ID 签名和 Apple 公证。" > notes.md
+          else
+            echo "Mac 版使用临时签名，未经 Apple 公证。" > notes.md
+          fi
+          flags=(--notes-file notes.md)
+          if [[ "$(git cat-file -t "refs/tags/$TAG")" == tag ]]; then
+            echo >> notes.md
+            git for-each-ref --format='%(contents:subject)%0a%0a%(contents:body)' "refs/tags/$TAG" >> notes.md
+          else
+            flags+=(--generate-notes)
+          fi
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" --verify-tag --title "CloudDock $TAG" "${flags[@]}" publish/*

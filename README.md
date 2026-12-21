@@ -15,7 +15,7 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 | macOS 13 或更高版本 | [通用版 DMG](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.0/CloudDock-1.1.0-mac-universal.dmg) | 打开 DMG，将 `CloudDock.app` 拖到「应用程序」，推出磁盘映像后从「应用程序」启动。Apple 芯片和 Intel 共用同一个安装包 |
 | Windows x64 | [便携版 EXE](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.0/CloudDock-1.1.0-win-x64.exe) | 双击 EXE。首次启动会解压到临时目录。便携版未签名，Windows 可能提示发布者未知 |
 
-Mac 版使用本地临时签名（ad hoc），未使用 Developer ID 签名，也未经过 Apple 公证。从网络下载后，macOS 可能阻止首次打开。请先核对来源和下方的 SHA-256 校验值，确认可信后参考 [Apple 的打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。无需关闭系统安全保护。
+Mac 版的签名和 Apple 公证状态见各版本发布说明。v1.1.0 使用临时签名（ad hoc），未经 Apple 公证。macOS 可能阻止首次打开。请先核对来源和下方的 SHA-256 校验值，确认可信后参考 [Apple 的打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。无需关闭系统安全保护。
 
 在 Mac 上，按 `⌘N` 新建连接，按 `⌘,` 打开偏好设置。点红色关闭按钮或按 `⌘W` 会隐藏窗口，传输和本次会话继续保留。点 Dock 图标或选择「窗口 → 显示主窗口」即可恢复。按 `⌘Q` 退出应用并结束会话。有任务正在传输时，应用会先询问是否退出。
 
@@ -149,7 +149,13 @@ git push origin v1.2.0
 
 两个平台的构建和测试都成功后，[发布工作流](.github/workflows/release.yml) 会核对标签、提交和文件哈希，上传 DMG、EXE、一份源码 ZIP 和统一的 `SHA256SUMS.txt`。带注释的标签使用标签说明作为发布说明，轻量标签使用 GitHub 自动生成的说明。带预发布后缀的标签（如 `v1.2.0-rc.1`）会标记为预发布。已有的 Release 不会被覆盖。
 
-如需将同一提交已有的构建发布到尚未发布的标签，在 **Actions → Publish CloudDock → Run workflow** 选择 `main`，填写版本标签和构建页面网址中 `runs/` 后的数字 ID。该入口只接受本仓库 `main` 推送触发并已成功的 Build CloudDock 构建，要求标签指向该次构建的提交，且版本与当前 `package.json` 一致。
+如需复用已有构建，在 **Actions → Publish CloudDock → Run workflow** 选择 `main`，填写版本标签和构建页面网址中 `runs/` 后的数字 ID。该入口只接受本仓库 `main` 推送触发并已成功的 Build CloudDock 构建，要求标签指向该次构建的提交，且版本与当前 `package.json` 一致。默认勾选 `verify_only` 仅验证并保留待发布文件，不改动 Releases。手动正式发布时，取消勾选并使用尚未发布的标签。
+
+### Mac 签名和 Apple 公证
+
+按 [Mac 签名配置指南](docs/macos-signing.md) 在 GitHub 的 `macos-signing` 环境中添加 5 个密钥。发布时会给应用和 DMG 加上 Developer ID 签名，提交 DMG 进行 Apple 公证，附加公证票据并重新计算校验值。常规构建和 PR 的测试包始终使用临时签名。
+
+未配置任何凭据时仍可发布临时签名版。配置不完整、签名或公证失败会阻止发布。建议配好后将环境变量 `MAC_SIGNING_REQUIRED` 设为 `true`，防止凭据全部缺失时误发临时签名版。
 
 ### 核对下载文件
 

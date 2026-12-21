@@ -10,14 +10,14 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 
 在 [GitHub Releases](https://github.com/xiao8Git/oss-manager/releases/latest) 的 **Assets** 中按系统选择安装包。每版还提供源码 ZIP 和 `SHA256SUMS.txt`。自己从源码打包时，安装文件位于项目的 `release` 目录。
 
-**1.2.0 主分支构建**包含天翼云大目录分页修复、递归文件名搜索、ACL 权限表和 JSON 编辑器。登录 GitHub 后，在 [Build CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml?query=branch%3Amain) 中选择包含这些变更的成功构建，从 **Artifacts** 下载对应平台的压缩包。
+**v1.1.1** 修复天翼云 OOS 大目录分页，支持跨页递归搜索文件名，并新增桶和对象的 ACL 权限表、JSON 编辑器及独立的桶策略编辑器。
 
-| 系统 | v1.1.0 下载 | 安装与启动 |
+| 系统 | v1.1.1 下载 | 安装与启动 |
 | --- | --- | --- |
-| macOS 13 或更高版本 | [通用版 DMG](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.0/CloudDock-1.1.0-mac-universal.dmg) | 打开 DMG，将 `CloudDock.app` 拖到「应用程序」，推出磁盘映像后从「应用程序」启动。Apple 芯片和 Intel 共用同一个安装包 |
-| Windows x64 | [便携版 EXE](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.0/CloudDock-1.1.0-win-x64.exe) | 双击 EXE。首次启动会解压到临时目录。便携版未签名，Windows 可能提示发布者未知 |
+| macOS 13 或更高版本 | [通用版 DMG](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/CloudDock-1.1.1-mac-universal.dmg) | 打开 DMG，将 `CloudDock.app` 拖到「应用程序」，推出磁盘映像后从「应用程序」启动。Apple 芯片和 Intel 共用同一个安装包 |
+| Windows x64 | [便携版 EXE](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/CloudDock-1.1.1-win-x64.exe) | 双击 EXE。首次启动会解压到临时目录。便携版未签名，Windows 可能提示发布者未知 |
 
-Mac 版的签名和 Apple 公证状态见各版本发布说明。v1.1.0 使用临时签名（ad hoc），未经 Apple 公证。macOS 可能阻止首次打开。请先核对来源和下方的 SHA-256 校验值，确认可信后参考 [Apple 的打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。无需关闭系统安全保护。
+请使用同版 [SHA256SUMS.txt](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/SHA256SUMS.txt) 核对下载文件。正式版 DMG 的签名和 Apple 公证状态见 [v1.1.1 发布说明](https://github.com/xiao8Git/oss-manager/releases/tag/v1.1.1)。[GitHub Actions](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml?query=branch%3Amain) 中的普通 Mac 测试包使用临时签名。
 
 在 Mac 上，按 `⌘N` 新建连接，按 `⌘,` 打开偏好设置。点红色关闭按钮或按 `⌘W` 会隐藏窗口，传输和本次会话继续保留。点 Dock 图标或选择「窗口 → 显示主窗口」即可恢复。按 `⌘Q` 退出应用并结束会话。有任务正在传输时，应用会先询问是否退出。
 

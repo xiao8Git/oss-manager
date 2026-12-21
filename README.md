@@ -8,16 +8,16 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 
 ## 下载安装
 
-在 [GitHub Releases](https://github.com/xiao8Git/oss-manager/releases/latest) 的 **Assets** 中按系统选择安装包。每版还提供源码 ZIP 和 `SHA256SUMS.txt`。自己从源码打包时，安装文件位于项目的 `release` 目录。
+[CloudDock v1.1.1](https://github.com/xiao8Git/oss-manager/releases/tag/v1.1.1) 修复了天翼云 OOS 大目录分页问题，支持跨页递归搜索文件名，新增桶和对象的 ACL 权限表、JSON 编辑器及独立的桶策略编辑器。
 
-**1.2.0 主分支构建**包含天翼云大目录分页修复、递归文件名搜索、ACL 权限表和 JSON 编辑器。登录 GitHub 后，在 [Build CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml?query=branch%3Amain) 中选择包含这些变更的成功构建，从 **Artifacts** 下载对应平台的压缩包。
-
-| 系统 | v1.1.0 下载 | 安装与启动 |
+| 系统 | v1.1.1 下载 | 安装与启动 |
 | --- | --- | --- |
-| macOS 13 或更高版本 | [通用版 DMG](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.0/CloudDock-1.1.0-mac-universal.dmg) | 打开 DMG，将 `CloudDock.app` 拖到「应用程序」，推出磁盘映像后从「应用程序」启动。Apple 芯片和 Intel 共用同一个安装包 |
-| Windows x64 | [便携版 EXE](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.0/CloudDock-1.1.0-win-x64.exe) | 双击 EXE。首次启动会解压到临时目录。便携版未签名，Windows 可能提示发布者未知 |
+| macOS 13 或更高版本 | [通用版 DMG](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/CloudDock-1.1.1-mac-universal.dmg) | 打开 DMG，将 `CloudDock.app` 拖到「应用程序」，推出磁盘映像后从「应用程序」启动。Apple 芯片和 Intel 共用同一个安装包 |
+| Windows x64 | [便携版 EXE](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/CloudDock-1.1.1-win-x64.exe) | 双击 EXE。首次启动会解压到临时目录。便携版未签名，Windows 可能提示发布者未知 |
 
-Mac 版的签名和 Apple 公证状态见各版本发布说明。v1.1.0 使用临时签名（ad hoc），未经 Apple 公证。macOS 可能阻止首次打开。请先核对来源和下方的 SHA-256 校验值，确认可信后参考 [Apple 的打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。无需关闭系统安全保护。
+**Mac 版已通过 Developer ID 签名和 Apple 公证。** 安装时请从 [GitHub Releases](https://github.com/xiao8Git/oss-manager/releases/latest) 下载正式版。GitHub Actions 的普通 Mac 测试包使用临时签名。
+
+[下载源码 ZIP](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/CloudDock-1.1.1-source.zip) · [下载 SHA256SUMS.txt](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/SHA256SUMS.txt) · [核对下载文件](#核对下载文件)
 
 在 Mac 上，按 `⌘N` 新建连接，按 `⌘,` 打开偏好设置。点红色关闭按钮或按 `⌘W` 会隐藏窗口，传输和本次会话继续保留。点 Dock 图标或选择「窗口 → 显示主窗口」即可恢复。按 `⌘Q` 退出应用并结束会话。有任务正在传输时，应用会先询问是否退出。
 
@@ -181,7 +181,7 @@ Mac 版的签名和 Apple 公证状态见各版本发布说明。v1.1.0 使用�
 
 工作流分别在 macOS 和 Windows 上安装锁定的依赖，检查类型，编译项目，运行后端与 MinIO 集成测试，打包后再测试浏览器和桌面应用。macOS 任务还会检查主程序和 Electron 框架是否同时包含 arm64、x86_64，验证签名、DMG 和 SHA-256 校验值。首次运行会从固定版本的 Go 模块编译 MinIO，后续构建可复用缓存。测试只使用本机临时服务，无需配置云账号或 GitHub Secrets。
 
-各平台测试通过后，工作流将安装包、源码 ZIP 和校验清单上传到 Actions 的 **Artifacts**，保留 30 天。登录 GitHub 后即可下载 `CloudDock-macos-universal` 或 `CloudDock-windows-x64`。
+各平台测试通过后，工作流将安装包、源码 ZIP 和校验清单上传到 Actions 的 **Artifacts**，保留 30 天。登录 GitHub 后，可从 [主分支构建](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml?query=branch%3Amain) 下载 `CloudDock-macos-universal` 或 `CloudDock-windows-x64`。
 
 ### 发布新版本
 
@@ -197,6 +197,8 @@ git push origin v1.2.0
 如需复用已有构建，在 **Actions → Publish CloudDock → Run workflow** 选择 `main`，填写版本标签和构建页面网址中 `runs/` 后的数字 ID。该入口只接受本仓库 `main` 推送触发并已成功的 Build CloudDock 构建，要求标签指向该次构建的提交。默认勾选 `verify_only`，按标签对应提交的 `package.json` 验证历史安装包，不改动 Releases。手动正式发布时，取消勾选并使用与当前版本一致、尚未发布的标签。
 
 ### Mac 签名和 Apple 公证
+
+如果标签构建的两个平台都通过测试，只有 Mac 签名步骤失败，修复后可按[补发说明](docs/macos-signing.md#标签构建通过后签名失败)复用原始安装包。该操作会正式发布，原有标签保持不变。
 
 按 [Mac 签名配置指南](docs/macos-signing.md) 在 GitHub 的 `macos-signing` 环境中添加 5 个密钥。发布时会给应用和 DMG 加上 Developer ID 签名，提交 DMG 进行 Apple 公证，附加公证票据并重新计算校验值。常规构建和 PR 的测试包始终使用临时签名。
 

@@ -1,0 +1,111 @@
+
+
+.modal { background: var(--panel); color: var(--text); padding: 0; margin: auto; border: none; border-radius: 14px; box-shadow: 0 24px 95px rgba(10, 25, 57, .2), 0 4px 15px rgba(10, 25, 57,.07); overflow: hidden; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); outline: none }
+.modal::backdrop { background: rgb(8 23 50 / .35) }
+.modal[open] { animation: appear .15s ease-out }
+@keyframes appear { from { opacity: .5; transform: translateY(3px) scale(.99) } }
+.modal-shell { display: flex; flex-direction: column; max-height: calc(100dvh - 32px) }
+.modal-top { display: flex; flex: none; justify-content: space-between; align-items: center; padding: 0 18px 0 24px; min-height: 61px; border-bottom: 1px solid var(--line); gap: 16px }
+.modal-top h2 { min-width: 0; display: flex; align-items: center; gap: 9px }
+.modal-top .icon-btn:focus { outline: none }
+.modal-body { padding: 21px 24px 24px; min-height: 0; overscroll-behavior: contain; font-size: 13.5px; color: var(--ink) }
+.modal-body form, .modal-body fieldset { margin: 0; padding: 0; border: 0; min-width: 0 }
+.modal-foot { display: flex; flex: none; justify-content: flex-end; padding: 15px 24px 17px; gap: 10px; align-items: center; border-top: 1px solid var(--line); flex-wrap: wrap }
+.modal-foot .btn { min-width: 72px }
+.batch-progress { width: 100%; display: flex; flex-direction: column; gap: 7px; padding-bottom: 3px; font-size: 13px; color: var(--ink) }
+.batch-progress > div { display: flex; align-items: center; gap: 8px }
+.batch-progress progress { width: 100%; height: 5px; appearance: none; border: 0; border-radius: 5px; overflow: hidden }
+.modal-foot .notice { width: 100%; padding: 8px 12px; max-height: 110px; overflow: auto }
+.field { display: flex; flex-direction: column; min-width: 0; gap: 6px }
+.field > span { color: var(--ink); font-size: 13px; font-weight: 500 }
+.field span small { margin-left: 7px; font-size: 11px; font-weight: 400; color: var(--faint) }
+.pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 15px }
+.check-row { flex-wrap: wrap; gap: 10px 22px }
+.check { display: flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; font-size: 13px }
+.password { position: relative }
+.password input:not([type=checkbox]) { padding-right: 39px }
+.password .icon-btn { position: absolute; right: 5px; top: 3px }
+.advanced > button { font-size: 13px; color: var(--blue-text); gap: 6px }
+.advanced .stack { margin-top: 10px; padding: 12px 14px; background: var(--soft); border-radius: 8px }
+.credential-bar, .edit-provider { display: flex; align-items: center; gap: 10px }
+.credential-bar { padding: 12px 14px; color: var(--muted); font-size: 13px; border-radius: 7px; background: var(--soft) }
+.credential-bar .btn { margin-left: auto }
+.connection-dialog .modal-body { padding-top: 19px }
+.connection-dialog .stack { gap: 14px }
+.connection-dialog .field small { line-height: 1.5 }
+.connection-dialog .notice { font-size: 12px; padding: 7px 10px }
+.provider-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px }
+.provider-list button { position: relative; border-radius: 9px; border: 1px solid var(--line); padding: 10px 12px; justify-content: flex-start; align-items: center; height: 59px; text-align: left; gap: 10px }
+.provider-list button > span:nth-child(2) { display: flex; flex-direction: column; gap: 1px; font-size: 13px; font-weight: 600 }
+.provider-list small { font-size: 11px; line-height: 1.3; font-weight: 400 }
+.provider-list button:hover { border-color: var(--active-line); background: var(--hover) }
+.provider-list button[aria-pressed=true] { border-color: var(--accent); background: var(--selected); color: var(--blue-text) }
+.provider-list button[aria-pressed=true] small { color: var(--blue-text) }
+.provider-list .chosen { position: absolute; top: 5px; right: 5px; stroke-width: 2.2 }
+.upload-to { display: flex; align-items: center; gap: 10px; color: var(--muted) }
+.upload-to span { white-space: nowrap }
+.upload-to strong { font-weight: 500; color: var(--ink) }
+.drop-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; gap: 9px; border: 1px dashed var(--active-line); background: color-mix(in srgb, var(--selected) 63%, var(--panel)); border-radius: 10px }
+.drop-zone > svg { color: var(--blue-text); stroke-width: 1.6 }
+.drop-zone.active { border-color: var(--accent); background: var(--selected) }
+.drop-zone strong { font-size: 14px; font-weight: 550 }
+.drop-zone .row { margin-top: 6px }
+.upload-list { max-height: 193px; border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px }
+.upload-list > div, .selected-preview > div { display: flex; gap: 9px; align-items: center; height: 36px; font-size: 13px }
+.upload-list small, .selected-preview small { margin-left: auto; white-space: nowrap }
+.selected-preview { padding: 7px 12px; background: var(--soft); border-radius: var(--radius) }
+.selected-preview small { white-space: nowrap }
+.details { display: grid; grid-template-columns: 98px auto; gap: 16px 10px; font-size: 13.5px; overflow-wrap: anywhere; line-height: 1.6 }
+.details dt { color: var(--muted) }
+.details dd { min-width: 0; color: var(--ink); user-select: text; white-space: pre-wrap }
+.path-field { display: flex; align-items: center; gap: 6px }
+.folder-dest { display: flex; flex-direction: column; border-radius: 8px; border: 1px solid var(--line); padding: 5px; min-height: 82px; max-height: 209px }
+.folder-dest button { justify-content: flex-start; width: 100%; gap: 10px; padding: 7px 10px; border-radius: 5px; font-size: 13px }
+.folder-dest button svg:first-child { stroke: #da942c; fill: #ffc952; stroke-width: 1.3 }
+.folder-dest button svg:last-child { color: var(--muted); margin-left: auto }
+.folder-dest button:hover { background: var(--selected); color: var(--blue-text) }
+.folder-dest > small { text-align: center; margin: auto }
+.preview-dialog .modal-body { padding: 0; display: flex; flex-direction: column; height: min(560px, 65vh); background: var(--soft); overflow: hidden }
+.preview-dialog .modal-body > .notice { margin: 15px 20px 0; flex: none }
+.preview-dialog textarea, .preview-dialog pre { display: block; overflow: auto; flex: 1; width: 100%; padding: 18px 23px; border: none; box-shadow: none; color: var(--text); font: 14px/1.8 "Cascadia Code", Consolas, "Microsoft YaHei UI", monospace; tab-size: 4; border-radius: 0; resize: none; user-select: text; outline: 0; white-space: pre-wrap; overflow-wrap: anywhere }
+.preview-dialog textarea { background: var(--panel) }
+.media-frame { height: 100%; width: 100%; display: flex; align-items: center; justify-content: center }
+.media-frame > img, .media-frame > video { object-fit: contain; max-width: 100%; max-height: 100% }
+.media-frame > iframe { width: 100%; height: 100%; border: 0 }
+.preview-dialog .modal-foot > .muted { max-width: 55% }
+.settings h3 { display: flex; gap: 9px; align-items: center }
+.settings h3:not(:first-child) { border-top: 1px solid var(--line); padding-top: 16px }
+.settings p { color: var(--muted); font-size: 13.5px }
+.appearance { display: flex; gap: 12px }
+.appearance button { flex: 1; height: 48px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px }
+.appearance button[aria-pressed=true] { border-color: var(--accent); color: var(--blue-text); background: var(--selected) }
+.shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 25px }
+.shortcuts > div { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 13px }
+kbd { font: 12px/1.4 "Segoe UI", sans-serif; color: var(--ink); padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border); background: var(--soft) }
+@media (max-height: 760px) {
+  .modal-top { min-height: 52px }
+  .modal-body, .connection-dialog .modal-body { padding-block: 15px }
+  .modal-foot { padding-block: 12px }
+  .connection-dialog .stack { gap: 10px }
+  .connection-dialog .provider-list button { height: 50px }
+  .connection-dialog .field input { height: 33px }
+}
+@media (max-width: 645px) {
+  .modal { max-width: calc(100vw - 18px) }
+  .modal-body, .modal-foot { padding-inline: 16px }
+  .modal-top { padding-inline: 16px 10px; min-height: 51px }
+  .modal-foot { gap: 6px }
+  .modal-foot .btn { min-width: 57px; padding-inline: 11px }
+  .provider-list, .shortcuts { grid-template-columns: 1fr 1fr }
+  .provider-list button { height: 50px }
+  .preview-dialog .modal-foot > .muted { display: none }
+  .connection-dialog .pair { grid-template-columns: 1fr }
+  .connection-dialog .modal-foot .btn { font-size: 12px }
+  .drop-zone { padding-inline: 10px }
+  .drop-zone .btn { padding-inline: 8px }
+}
+@media (max-width: 435px) {
+  .shortcuts { grid-template-columns: 1fr }
+  .provider-list button { gap: 6px; padding-inline: 9px }
+  .appearance button { gap: 3px; font-size: 12px }
+}

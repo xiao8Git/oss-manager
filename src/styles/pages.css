@@ -1,0 +1,89 @@
+
+
+.page { background: var(--panel); flex: 1; min-width: 0; padding: clamp(24px, 4vh, 44px) clamp(24px, 4vw, 64px) 60px }
+.page-width { max-width: 1140px; margin: 0 auto }
+.page-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; gap: 12px; min-width: 0 }
+.page-heading h1 { font-size: 23px; font-weight: 650 }
+.page-heading p { color: var(--muted); font-size: 13px; margin-top: 4px }
+.page-heading .btn { height: 37px }
+.page .subhead { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); font-size: 15px; margin: 32px 0 15px }
+.subhead span { background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 500; padding: 1px 7px; border-radius: 7px }
+.profile-list, .bucket-list, .task-list { border: 1px solid var(--line); background: var(--panel); border-radius: 11px; overflow: hidden }
+.profile-card { display: grid; grid-template-columns: 47px 1.2fr 1.55fr 120px 75px 32px; gap: 15px; align-items: center; padding: 21px 18px 21px 24px; font-size: 13px }
+.profile-card + .profile-card, .bucket-list > div + div, .task + .task { border-top: 1px solid var(--line) }
+.profile-name, .profile-address, .task-name { display: flex; flex-direction: column; min-width: 0; gap: 5px }
+.profile-name > *, .profile-address > *, .task-name > *:not(small) { display: block; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; max-width: 100%; text-align: left; width: fit-content }
+.profile-name strong { font-size: 14.5px; color: var(--text) }
+.profile-name strong .tag { margin-left: 8px; vertical-align: 1px }
+.profile-name > span, .profile-address small { font-size: 12px; color: var(--muted) }
+.profile-save { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px }
+.profile-address > span { color: var(--ink) }
+.profile-card .enter { padding-inline: 11px; flex-direction: row-reverse; gap: 6px }
+.provider-list.large { gap: 14px }
+.provider-list.large > button { height: 91px; padding-inline: 20px; gap: 16px; border-radius: 10px }
+.provider-list.large > button > span:nth-child(2) { font-size: 14px; gap: 4px }
+.provider-list.large small { font-size: 12px }
+.provider-list.large > button > svg { margin-left: auto; color: var(--faint) }
+.provider-list.large > button:hover > svg { color: var(--blue-text) }
+.page-note { display: flex; gap: 8px; font-size: 12.5px; color: var(--muted); margin-top: 25px; align-items: center; line-height: 1.6 }
+.bucket-page { padding: 24px var(--pad) }
+.bucket-page .page-heading { margin-bottom: 24px }
+.bucket-list { margin-top: 15px }
+.bucket-list > div { display: flex; align-items: center; padding: 0 20px }
+.bucket-list > div:hover { background: var(--hover) }
+.bucket-list > div > button:first-child { display: grid; flex: 1; grid-template-columns: 33px 1fr 20% 26%; height: 70px; gap: 15px; font-size: 13px; text-align: left; color: var(--muted); min-width: 0 }
+.bucket-list strong { font-size: 14px; font-weight: 600; color: var(--text) }
+.bucket-list button:hover strong { color: var(--blue-text) }
+.tabs { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid var(--line) }
+.tabs button { font-size: 13.5px; height: 42px; padding: 0 14px; border-bottom: 2px solid transparent; color: var(--muted) }
+.tabs button.active { color: var(--blue-text); border-bottom-color: var(--accent); font-weight: 600 }
+.page .empty { padding-top: min(15vh, 140px) }
+.task { display: grid; grid-template-columns: 38px minmax(0, 1fr) 19% 155px 76px 70px; align-items: center; gap: 17px; padding: 19px 20px }
+.direction { width: 38px; height: 38px; border-radius: 10px; color: var(--blue-text); background: var(--accent-soft); display: grid; place-items: center }
+.direction svg { width: 20px; height: 20px; stroke-width: 1.8 }
+.direction.download { color: var(--green); background: color-mix(in srgb, currentColor 10%, var(--panel)) }
+.task-name { font-size: 14px; gap: 4px }
+.task-name button, .task-time { font-size: 12px; color: var(--muted) }
+.task-name button:hover { color: var(--blue-text) }
+.task-name small { overflow-wrap: anywhere; user-select: text }
+.task-status { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted) }
+.task .row { justify-content: flex-end; gap: 4px }
+.task.failed .task-status { color: var(--danger) }
+.task.done .task-status { color: var(--green) }
+.task.running .task-status { color: var(--blue-text) }
+.meter { display: flex; gap: 9px; flex-direction: column; font-size: 12px; color: var(--muted) }
+.meter progress { width: 100%; height: 5px; border-radius: 5px; appearance: none; border: 0; background: var(--line); overflow: hidden }
+progress::-webkit-progress-bar { background-color: var(--line) }
+progress::-webkit-progress-value { background-color: var(--accent); border-radius: 5px }
+.done progress::-webkit-progress-value { background-color: var(--green) }
+.failed progress::-webkit-progress-value { background-color: var(--danger) }
+@media (max-width: 935px) {
+  .profile-card { grid-template-columns: 47px 1.2fr 1.5fr 74px 30px }
+  .profile-save, .task-time { display: none }
+  .provider-list.large { grid-template-columns: repeat(3, minmax(0,1fr)) }
+  .task { grid-template-columns: 38px 1fr 21% 76px 70px; gap: 14px }
+}
+@media (max-width: 680px) {
+  .page { padding: 23px 15px }
+  .page-heading h1 { font-size: 19px }
+  .page-heading p { font-size: 12px }
+  .page-heading .btn { padding-inline: 10px }
+  .profile-card { padding: 12px; gap: 9px; grid-template-columns: 40px minmax(0,1fr) 60px 27px }
+  .profile-card .brand-icon { max-width: 40px; max-height: 40px }
+  .profile-address, .profile-card .enter svg, .bucket-list > div > button:first-child > span:last-child { display: none }
+  .profile-name strong { font-size: 13.5px }
+  .provider-list.large { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px }
+  .provider-list.large > button { height: 73px; padding-inline: 11px; gap: 8px }
+  .provider-list.large > button > span:nth-child(2) { font-size: 13px }
+  .provider-list.large > button > svg { display: none }
+  .page-note { align-items: flex-start }
+  .bucket-list > div { padding: 0 10px }
+  .bucket-list > div > button:first-child { gap: 10px; grid-template-columns: 35px minmax(0,1fr) 85px }
+  .bucket-list > div > button:first-child span { text-overflow: ellipsis; overflow: hidden }
+  .task { display: grid; grid-template-columns: 31px minmax(0,1fr) 65px 60px; padding: 12px 9px; gap: 9px }
+  .direction { width: 31px; height: 31px }
+  .meter { grid-column: 2 / -1; grid-row: 2; gap: 5px }
+  .task .row { gap: 0 }
+  .tabs { gap: 0 }
+  .tabs button { flex: 1; padding: 0 6px; font-size: 13px }
+}

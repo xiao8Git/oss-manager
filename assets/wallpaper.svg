@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 900">
+  <defs>
+    <linearGradient id="s" x2="0" y2="1"><stop stop-color="#4A63E1"/><stop offset=".48" stop-color="#B69DE6"/><stop offset=".65" stop-color="#FFCAA4"/><stop offset="1" stop-color="#F08AA6"/></linearGradient>
+    <linearGradient id="m" x2=".15" y2="1"><stop stop-color="#6977D5"/><stop offset="1" stop-color="#32268D"/></linearGradient>
+    <linearGradient id="f" x2="0" y2="1"><stop stop-color="#9C8FE3"/><stop offset="1" stop-color="#363287"/></linearGradient>
+    <linearGradient id="v" x2="0" y2="1"><stop stop-color="#E4ABC3"/><stop offset=".18" stop-color="#9B95DE"/><stop offset="1" stop-color="#384BAC"/></linearGradient>
+    <filter id="noise"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="3" stitchTiles="stitch"/></filter>
+    <g id="g"><path d="M0 0Q10 -1 19 7Q25 -10 40 -14Q25 -7 20 13Q8 3 0 0" fill="#393778"/></g>
+  </defs>
+  <path fill="url(#s)" d="M0 0H1440V900H0Z"/>
+  <circle cx="936" cy="397" r="128" fill="#FFE9C5"/>
+  <g fill="#FFEADC" opacity=".43">
+    <path d="M0 249Q170 239 270 257T575 270Q383 294 0 266Z"/>
+    <path d="M1440 212Q1240 196 986 242Q1150 224 1440 234Z"/>
+    <path d="M758 394Q920 395 1098 373L1047 394Q910 406 758 394Z"/>
+  </g>
+  <path fill="#C894CA" d="M0 543 163 393 218 429 353 337 456 406 536 389 756 513 842 483 953 522 1166 364 1315 424 1440 327V680H0Z"/>
+  <path fill="url(#f)" d="M0 251 184 352 227 351 397 467 588 491 778 572 1033 521 1228 405 1331 396 1440 354V735H0Z"/>
+  <path fill="url(#v)" d="M0 564H1440V900H0Z"/>
+  <path fill="#FFE1BB" opacity=".8" d="M903 567h90l-48 6 39 6h-118l81-7zM808 587h309l-216 4zM855 606h108l-38 3zM892 646h80l-45 3zM977 630h54l-20 3zM743 613h69l-33 2z"/>
+  <path fill="url(#m)" d="M0 437 210 486 379 577 570 618 474 646 0 673ZM1440 413 1184 514 1100 568 989 598 1440 634Z"/>
+  <path fill="#252566" d="M0 529 156 640 356 715 450 707 625 755 776 780 899 820 1011 839 1204 900H0ZM1440 502 1350 585 1278 616 1087 670 1280 697 1440 703Z"/>
+  <path fill="#161C49" d="M0 812 196 853 332 851 484 900H0ZM1440 656 1201 789 1141 801 875 900H1440Z"/>
+  <use xlink:href="#g" transform="translate(627,241) rotate(-4)"/><use xlink:href="#g" transform="translate(684,205) scale(.62)"/><use xlink:href="#g" transform="translate(570,237) rotate(-16) scale(.57)"/>
+  <path d="M0 0H1440V900H0Z" filter="url(#noise)" opacity=".07"/>
+</svg>

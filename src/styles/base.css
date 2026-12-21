@@ -1,0 +1,173 @@
+:root {
+  color-scheme: light;
+  --text: #17233b;
+  --ink: #344159;
+  --muted: #69778f;
+  --faint: #919db0;
+  --disabled: #a1acbc;
+  --panel: #fff;
+  --side: #f7f9fc;
+  --soft: #f6f8fb;
+  --hover: #f4f7fc;
+  --line: #e5eaf2;
+  --border: #dbe1eb;
+  --accent: #3068ed;
+  --hover-blue: #2359d6;
+  --accent-soft: #e9f0ff;
+  --selected: #eff5ff;
+  --blue-text: #245cd9;
+  --active-line: #b5ccff;
+  --danger: #e4474c;
+  --warn: #ae6612;
+  --green: #149767;
+  --shadow: 0 8px 35px rgb(25 47 88 / .11), 0 2px 8px rgb(25 47 88 / .05);
+  --side-width: 248px;
+  --top: 62px;
+  --pad: 26px;
+  --control: 35px;
+  --radius: 7px;
+  font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  color: var(--text);
+  background: var(--panel);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --text: #e9effb;
+  --ink: #ccd5e5;
+  --muted: #9facc2;
+  --faint: #8493ad;
+  --disabled: #697991;
+  --panel: #192130;
+  --side: #151d2b;
+  --soft: #202a3b;
+  --hover: #242f44;
+  --line: #2b374b;
+  --border: #3b485f;
+  --accent: #4077ff;
+  --hover-blue: #3267ef;
+  --accent-soft: #243a63;
+  --selected: #203358;
+  --blue-text: #82acff;
+  --active-line: #4568a4;
+  --danger: #f8717b;
+  --warn: #edb45c;
+  --green: #39ca93;
+  --shadow: 0 9px 38px rgb(0 5 16 / .4);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
+html, body, #root, .app, .boot { margin: 0; width: 100%; height: 100%; overflow: hidden }
+.app { display: flex; flex-direction: column; user-select: none }
+button, input, textarea, select { font: inherit; color: inherit; margin: 0 }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: none; border: 0; padding: 0; cursor: pointer; transition: color .14s, border-color .14s, background .14s; white-space: nowrap }
+button, select, input, textarea { -webkit-app-region: no-drag }
+button:disabled, select:disabled { color: var(--disabled); cursor: not-allowed }
+button:focus-visible, input[type=checkbox]:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+h1, h2, h3, h4, p, dl, dd, pre { margin: 0 }
+h1 { font-size: 21px; font-weight: 650; letter-spacing: -.35px; line-height: 1.4 }
+h2 { font-size: 17px; font-weight: 630 }
+h3 { font-size: 14px; font-weight: 600 }
+p { font-size: 14px; line-height: 1.75; overflow-wrap: anywhere }
+strong, b { font-weight: 600 }
+small { color: var(--muted); font-size: 12px; line-height: 1.6 }
+hr { margin: 5px; border: 0; border-top: 1px solid var(--line) }
+svg, img { flex: none; vertical-align: middle }
+[hidden] { display: none !important }
+[disabled] { pointer-events: none }
+input:not([type=checkbox]), textarea, select {
+  display: block; min-width: 0; width: 100%; padding: 0 11px; background: var(--panel); color: var(--ink);
+  height: 37px; border: 1px solid var(--border); border-radius: var(--radius); outline: 0;
+  font-size: 13px; transition: border-color .12s, box-shadow .12s;
+}
+textarea { resize: vertical; padding: 10px 12px; min-height: 88px; line-height: 1.6 }
+select { cursor: pointer; padding-right: 5px }
+input::placeholder, textarea::placeholder { color: var(--faint) }
+input:not([type=checkbox]):hover, textarea:hover, select:hover { border-color: #a2b9e3 }
+input:not([type=checkbox]):focus, textarea:focus, select:focus {
+  border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent)
+}
+input[type=checkbox] {
+  display: inline-grid; place-content: center; flex: none; appearance: none; width: 15px; height: 15px;
+  border: 1px solid color-mix(in srgb, var(--faint) 42%, var(--line)); border-radius: 4px; background: var(--panel);
+  cursor: pointer; transition: background .12s, border-color .12s
+}
+input[type=checkbox]:hover { border-color: var(--accent) }
+input[type=checkbox]:checked, input[type=checkbox]:indeterminate { border-color: var(--accent); background: var(--accent) }
+input[type=checkbox]:checked::after { content: ''; width: 7px; height: 3.5px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg) }
+input[type=checkbox]:indeterminate::after { content: ''; width: 9px; height: 2px; background: white; border-radius: 1px }
+input:disabled { opacity: .62 }
+.scroll, .modal-body { overflow: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 29%, transparent) transparent }
+.ellipsis { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0 }
+.muted, .muted-row { color: var(--muted); font-size: 13px }
+.muted-row, .row, .check-row { display: flex; align-items: center; gap: 9px }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
+.break { overflow-wrap: anywhere }
+.spacer { flex: 1; min-width: 0 }
+.divider { display: inline-block; width: 1px; height: 17px; flex: none; background: var(--line) }
+.accent { color: var(--blue-text) }
+.danger-text { color: var(--danger) !important }
+.boot { display: grid; place-items: center }
+.btn {
+  flex: none; height: var(--control); padding: 0 14px; border-radius: var(--radius); background: var(--panel);
+  border: 1px solid var(--border); color: var(--ink); font-size: 13px; font-weight: 500;
+  box-shadow: 0 1px 2px rgb(19 37 65 / .025)
+}
+.btn svg, .icon-btn svg { stroke-width: 1.85 }
+.btn:not(:disabled):hover { color: var(--blue-text); background: var(--selected); border-color: var(--active-line) }
+.btn.primary, .btn.danger { color: white; background: var(--accent); border-color: transparent; box-shadow: 0 1px 3px rgb(40 78 185 / .12) }
+.btn.primary:not(:disabled):hover { color: white; background: var(--hover-blue); border-color: transparent }
+.btn.danger { background: #df4249 }
+.btn.danger:not(:disabled):hover { background: #cc343e; border-color: transparent; color: white }
+.btn.primary:disabled, .btn.danger:disabled { opacity: .5 }
+.btn.quiet, .btn.link, .btn.flat { color: var(--muted); box-shadow: none; border: 0; background: none; padding: 0 9px }
+.btn.link { color: var(--blue-text); height: auto; padding: 0 }
+.btn.flat { color: var(--blue-text); background: var(--accent-soft); padding: 0 14px }
+.btn.link:not(:disabled):hover { background: none; text-decoration: underline }
+.btn:not(.primary):not(.danger):disabled { color: var(--disabled); border-color: var(--line); box-shadow: none }
+.icon-btn {
+  color: var(--muted); width: 30px; height: 30px; flex-shrink: 0; border-radius: 6px
+}
+.icon-btn:hover:not(:disabled) { background: var(--accent-soft); color: var(--blue-text) }
+.icon-btn:disabled { color: color-mix(in srgb, var(--faint) 55%, var(--panel)) }
+.icon-btn.star.saved, .icon-btn.star:hover { color: #f1a82c; background: none }
+.reverse svg, .flip { transform: rotate(180deg) }
+.input-icon { display: flex; position: relative; align-items: center; min-width: 0; color: var(--faint); background: var(--panel); border-radius: var(--radius); border: 1px solid var(--border); padding: 0 5px 0 10px; gap: 7px; height: var(--control) }
+.input-icon:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 9%, transparent) }
+.input-icon input:not([type=checkbox]) { flex: 1; border: none; padding: 0; border-radius: 0; background: transparent; box-shadow: none; height: 100% }
+.input-icon .icon-btn { width: 22px; height: 24px }
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; font-size: 11px; line-height: 1.5; border-radius: 5px; font-weight: 500 }
+.tag.blue { background: var(--accent-soft); color: var(--blue-text) }
+.dot { width: 7px; height: 7px; background: #22bc83; border-radius: 50%; flex: none }
+.dot.grey { background: var(--faint) }
+.dot.red { background: var(--danger) }
+.brand-icon { display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; flex: none; color: var(--ink) }
+.brand-icon:not(.local) svg { width: 88%; height: 88% }
+.brand-icon.local, .brand-icon.s3 { background: var(--accent-soft); color: var(--blue-text) }
+.brand-icon.s3 svg { max-width: 67%; max-height: 67% }
+.spin, .working > svg { animation: spin 1.2s linear infinite }
+@keyframes spin { to { transform: rotate(360deg) } }
+.loading { display: flex; align-items: center; gap: 8px; justify-content: center; color: var(--muted); font-size: 13px; padding: 28px; margin: auto }
+.loading svg { color: var(--blue-text) }
+.empty { min-height: 220px; margin: auto; display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 20px; gap: 8px; max-width: 540px; color: var(--muted); font-size: 13px; white-space: normal; overflow-wrap: anywhere }
+.empty strong { font-size: 16px; color: var(--ink) }
+.empty-icon { width: 68px; height: 68px; display: grid; place-items: center; color: var(--blue-text); background: var(--selected); border-radius: 22px; margin-bottom: 10px }
+.empty .btn { margin-top: 12px }
+.notice { font-size: 13px; color: var(--blue-text); display: flex; gap: 8px; text-align: left; align-items: flex-start; line-height: 1.65; padding: 10px 12px; border-radius: 7px; overflow-wrap: anywhere; background: color-mix(in srgb, currentColor 7%, var(--panel)) }
+.notice svg { margin-top: 2.5px }
+.notice.error { color: var(--danger) }
+.notice.success { color: var(--green) }
+.notice.warn { color: var(--warn) }
+.toast { display: flex; align-items: center; position: fixed; top: calc(var(--top) + 13px); left: 50%; transform: translateX(-50%); max-width: min(90vw, 520px); gap: 10px; padding: 9px 10px 9px 15px; z-index: 100; background: var(--panel); box-shadow: var(--shadow); border-radius: 10px; border: 1px solid var(--line); animation: toast .15s ease-out }
+.toast .notice { padding: 0; background: transparent }
+.toast .notice div { color: var(--text) }
+.toast .icon-btn { width: 23px; height: 23px }
+@keyframes toast { from { opacity: 0; translate: 0 -5px } }
+.popup, .picker-menu { min-width: 170px; max-height: min(75vh,490px); overflow: auto; position: fixed; z-index: 70;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 10px; padding: 5px; outline: none; font-size: 13px }
+.popup button, .picker-menu button { width: 100%; height: 34px; border-radius: 6px; padding: 0 11px; gap: 10px; color: var(--ink); justify-content: flex-start }
+.popup button span, .picker-menu button span.ellipsis { flex: 1; text-align: left }
+.popup button svg:not(.accent) { opacity: .83 }
+.popup button:hover, .popup button:focus-visible, .picker-menu button:hover { background: var(--hover); color: var(--blue-text) }
+.popup button.danger-text:hover { background: color-mix(in srgb, var(--danger) 8%, var(--panel)) }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important } }

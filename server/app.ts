@@ -1,0 +1,77 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Args, Method, Result, Preferences } from '../shared/model'
+import { atomicJSON } from './disk'
+import { Profiles, type Vault } from './profiles'
+import { Objects } from './objects'
+import { Transfers, type ChooseDestination } from './transfers'
+import { schemas, validate } from './validation'
+import { UserError } from './store'
+
+export type AppOptions = {
+  root: string
+  samples: string
+  vault?: Vault
+  choose?: ChooseDestination
+  setDark?: (dark: boolean) => void
+}
+type Handlers = { [K in Method]: (input: Args<K>) => Promise<Result<K>> | Result<K> }
+export async function createApp(opts: AppOptions) {
+  const profiles = new Profiles(opts.root, opts.samples, opts.vault)
+  await profiles.load()
+  const objects = new Objects(profiles)
+  const transfers = new Transfers(profiles, objects, opts.choose)
+  const uiFile = join(opts.root, 'preferences.json')
+  let preferences: Preferences | undefined
+  if (opts.choose && existsSync(uiFile)) {
+    try {
+      preferences = validate(schemas.preferences, JSON.parse(readFileSync(uiFile, 'utf8')))
+    } catch {
+      profiles.warnings.push('无法读取偏好设置，已使用默认值。')
+    }
+  }
+  const ensureIdle = (id?: string) => {
+    if (id && transfers.busy(id)) throw new UserError('当前连接仍有传输任务，请完成或取消后重试。')
+  }
+  const handlers: Handlers = {
+    init: () => ({ profiles: profiles.list(), canRemember: profiles.canRemember, desktop: !!opts.choose, warnings: profiles.warnings, preferences }),
+    preferences: x => {
+      if (!opts.choose) return
+      opts.setDark?.(x.dark)
+      const saved = new Set(profiles.list().filter(p => p.remembered).map(p => p.id))
+      const last = saved.has(x.last.profileId) ? x.last : { profileId: 'local', bucket: 'design-assets', prefix: '' }
+      const favorites = x.favorites.filter(f => saved.has(f.profileId))
+      const next = { ...x, last, favorites }
+      atomicJSON(uiFile, next)
+      preferences = next
+    },
+    test: x => profiles.test(x),
+    save: x => { ensureIdle(x.id); return profiles.save(x) },
+    forget: x => { ensureIdle(x.id); return profiles.forget(x.id) },
+    buckets: x => profiles.buckets(x.profileId),
+    createBucket: x => objects.createBucket(x),
+    deleteBucket: x => objects.deleteBucket(x),
+    list: x => objects.list(x),
+    mkdir: x => objects.mkdir(x),
+    head: x => objects.head(x),
+    preview: x => objects.preview(x),
+    write: x => objects.write(x),
+    sign: x => objects.sign(x),
+    plan: x => objects.plan(x),
+    remove: x => transfers.batch(x, task => objects.remove(x, task)),
+    relocate: x => transfers.batch(x, task => objects.relocate(x, task)),
+    download: x => transfers.download(x),
+    cancel: x => transfers.cancel(x.id),
+    jobs: x => transfers.status(x.ids)
+  }
+  async function invoke<K extends Method>(method: K, value: unknown): Promise<Result<K>> {
+    if (!Object.hasOwn(handlers, method)) throw new UserError('未知操作。')
+    const input = validate(schemas[method], value)
+    return await handlers[method](input)
+  }
+  return {
+    invoke, transfers,
+    close() { transfers.close(); profiles.close() }
+  }
+}
+export type Application = Awaited<ReturnType<typeof createApp>>

@@ -1,0 +1,91 @@
+import { app, BrowserWindow, dialog, Menu, safeStorage, session } from 'electron'
+import { randomBytes } from 'node:crypto'
+import { join } from 'node:path'
+import { listen } from '../server/http'
+import type { Vault } from '../server/profiles'
+
+let server: Awaited<ReturnType<typeof listen>> | undefined
+let win: BrowserWindow | null
+const windows = process.platform === 'win32'
+const isolated = !app.isPackaged && process.env.CLOUDDOCK_DESKTOP_DATA
+if (isolated) app.setPath('userData', isolated)
+app.setAppUserModelId('io.clouddock.manager')
+app.enableSandbox()
+
+async function credentials(): Promise<Vault | undefined> {
+  try {
+    if (!(await safeStorage.isAsyncEncryptionAvailable())) return
+    if (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text') return
+    return {
+      seal: text => safeStorage.encryptStringAsync(text),
+      open: async buffer => (await safeStorage.decryptStringAsync(buffer)).result
+    }
+  } catch { return undefined }
+}
+async function start() {
+  if (windows) Menu.setApplicationMenu(null)
+  const secret = randomBytes(32).toString('hex')
+  server = await listen({
+    port: 0, secret, root: join(app.getPath('userData'), 'storage'),
+    samples: join(__dirname, '../assets/samples'), ui: join(__dirname, 'ui'),
+    vault: await credentials(),
+    setDark(dark) {
+      if (windows) win?.setTitleBarOverlay({
+        color: dark ? '#192130' : '#ffffff', symbolColor: dark ? '#dae3f4' : '#37435c', height: 57
+      })
+    },
+    async choose(name) {
+      if (!win) return
+      const result = await dialog.showSaveDialog(win, {
+        title: '下载到本机', defaultPath: join(app.getPath('downloads'), name),
+        properties: ['showOverwriteConfirmation', 'createDirectory']
+      })
+      return result.canceled ? undefined : result.filePath
+    }
+  })
+  const origin = server.url
+  const partition = session.fromPartition('clouddock-ui', { cache: false })
+  partition.setPermissionCheckHandler((_web, permission) => permission === 'clipboard-sanitized-write')
+  partition.setPermissionRequestHandler((_web, permission, cb) => cb(permission === 'clipboard-sanitized-write'))
+  partition.webRequest.onBeforeSendHeaders((request, done) => {
+    if (request.url.startsWith(origin + '/')) request.requestHeaders['X-CloudDock-Session'] = secret
+    done({ requestHeaders: request.requestHeaders })
+  })
+  win = new BrowserWindow({
+    width: 1400, height: 888, minWidth: 952, minHeight: 640, show: false, autoHideMenuBar: true,
+    title: 'CloudDock · 对象存储管理', backgroundColor: '#ffffff',
+    icon: join(__dirname, '../assets/icon.png'),
+    ...(windows && { titleBarStyle: 'hidden', titleBarOverlay: { color: '#ffffff', symbolColor: '#37435c', height: 57 } }),
+    webPreferences: {
+      contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
+      devTools: !app.isPackaged, session: partition, spellcheck: false
+    }
+  })
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', e => e.preventDefault())
+  win.webContents.on('will-attach-webview', e => e.preventDefault())
+  win.once('ready-to-show', () => { if (!isolated || !process.env.CLOUDDOCK_HEADLESS) win?.show() })
+  win.on('close', e => {
+    if (server?.busy() && win) {
+      const choice = dialog.showMessageBoxSync(win, {
+        type: 'warning', buttons: ['继续传输', '退出'], defaultId: 0, cancelId: 0,
+        message: '仍有传输任务，退出将中断正在传输的文件。'
+      })
+      if (choice === 0) e.preventDefault()
+    }
+  })
+  win.on('closed', () => { win = null })
+  await win.loadURL(origin + (windows ? '/?desktop=win' : '/?desktop=1'))
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus() })
+  app.on('window-all-closed', () => app.quit())
+  app.on('will-quit', () => server?.close())
+  app.whenReady().then(start).catch(error => {
+    dialog.showErrorBox('CloudDock 启动失败', '请检查本机数据目录权限和系统配置。\n' + (error?.code || error?.name || ''))
+    app.quit()
+  })
+}

@@ -1,5 +1,5 @@
 import { Arch, build, Platform } from 'electron-builder'
-import { access } from 'node:fs/promises'
+import { access, readFile } from 'node:fs/promises'
 import { writeChecksums } from './checksums.mjs'
 
 const target = process.argv[2] || (process.platform === 'darwin' ? 'mac' : 'win')
@@ -21,5 +21,10 @@ const targets = target === 'mac'
   ? Platform.MAC.createTarget(null, Arch.universal)
   : Platform.WINDOWS.createTarget(null, Arch.x64)
 await build({ targets, publish: 'never' })
+const resources = target === 'mac' ? 'mac-universal/CloudDock.app/Contents/Resources' : 'win-unpacked/resources'
+const license = await readFile('LICENSE')
+if (!license.equals(await readFile('release/' + resources + '/CloudDock-LICENSE.txt'))) {
+  throw new Error('The packaged CloudDock license does not match LICENSE')
+}
 await import('./source.mjs')
 await writeChecksums(target)

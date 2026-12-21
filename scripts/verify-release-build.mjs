@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 
 // Ordinary manual releases use successful main builds. A signing retry is limited
 // to the original tag push, after both tested archives have been uploaded.
-export function verifyReleaseBuild(run, { tag, commit, repository, retry }, loadJobs) {
+export function verifyReleaseBuild(run, { tag, commit, repository, retry, windowsSigned = false }, loadJobs) {
   if (run.event !== 'push' || run.status !== 'completed' ||
       run.path !== '.github/workflows/build.yml' || run.head_sha !== commit ||
       run.repository?.full_name !== repository || !run.repository?.id ||
@@ -27,6 +27,11 @@ export function verifyReleaseBuild(run, { tag, commit, repository, retry }, load
     ['Publish GitHub Release / stage', 'failure'],
     ['Publish GitHub Release / publish', 'skipped']
   ])
+  // Older tag builds predate the SignPath job. Never accept those for a signed Windows release.
+  const signingJob = 'Sign Windows with SignPath'
+  if (windowsSigned || jobs.some(job => job.name === signingJob)) {
+    expected.set(signingJob, windowsSigned ? 'success' : 'skipped')
+  }
   if (count !== expected.size || jobs.length !== count) throw new Error('Unexpected build jobs')
   for (const job of jobs) {
     if (job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== commit ||
@@ -51,7 +56,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const run = api('')
   if (String(run.id) !== id) throw new Error('Unexpected build run ID')
   const result = verifyReleaseBuild(run, {
-    repository, tag, commit: process.argv[2], retry: RETRY_SIGNING === 'true'
+    repository, tag, commit: process.argv[2], retry: RETRY_SIGNING === 'true',
+    windowsSigned: process.env.SIGNPATH_ENABLED === 'true'
   }, attempt => api('/attempts/' + attempt + '/jobs'))
   console.log(result)
 }

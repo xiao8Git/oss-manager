@@ -3,6 +3,7 @@
   "productName": "CloudDock",
   "version": "1.2.0",
   "private": true,
+  "license": "MIT",
   "description": "CloudDock · 多云对象存储管理器",
   "author": "CloudDock",
   "main": "dist/main.cjs",
@@ -25,6 +26,7 @@
   "build": {
     "appId": "io.clouddock.manager",
     "directories": { "output": "release" },
+    "extraResources": [{ "from": "LICENSE", "to": "CloudDock-LICENSE.txt" }],
     "files": [
       "dist/main.cjs", "dist/preload.cjs", "dist/ui/**", "assets/icon.png", "assets/samples/**", "package.json",
       "!**/node_modules/*/{test,tests,demo,examples}/**"

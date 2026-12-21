@@ -8,8 +8,12 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      verify_windows:
+        description: 'Build main and request a SignPath signature for the Windows EXE without publishing'
+        type: boolean
+        default: false
       retry_tag:
-        description: 'Retry a failed signing job only. Enter its existing tag and run ID, or leave both blank to build.'
+        description: 'Retry failed macOS signing only. Enter the existing tag and run ID, or leave both blank.'
         type: string
       retry_run_id:
         description: 'Original tag build run ID with both desktop jobs successful'
@@ -19,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.retry_tag || github.ref }}
+  group: ${{ github.workflow }}-${{ inputs.verify_windows && 'verify-windows' || inputs.retry_tag || github.ref }}
   cancel-in-progress: ${{ github.ref_type != 'tag' && inputs.retry_tag == '' && inputs.retry_run_id == '' }}
 
 jobs:
@@ -102,6 +106,10 @@ jobs:
           CSC_FOR_PULL_REQUEST: ${{ matrix.target == 'mac' }}
         run: npm run package:${{ matrix.target }}
 
+      - name: Verify Windows portable app metadata and checksums
+        if: matrix.target == 'win'
+        run: ./scripts/windows-signing.ps1
+
       - name: Verify universal binaries, signature and disk image
         if: matrix.target == 'mac'
         working-directory: release
@@ -146,11 +154,90 @@ jobs:
           compression-level: 0
           retention-days: 30
 
-  release:
-    name: Publish GitHub Release
+  sign-windows:
+    name: Sign Windows with SignPath
     needs: desktop
     if: >-
-      !cancelled() && (
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+        !github.event.deleted && vars.SIGNPATH_ENABLED == 'true') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+        inputs.verify_windows && inputs.retry_tag == '' && inputs.retry_run_id == '')
+    runs-on: windows-2025
+    timeout-minutes: 80
+    environment: windows-signing
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify configuration and fetch this run's tested Windows files
+        id: input
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          HAS_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+        run: |
+          if (!$env:ORGANIZATION -or !$env:PROJECT -or !$env:POLICY -or $env:HAS_TOKEN -ne 'true') {
+            throw 'Missing SignPath settings. See docs/windows-signing.md.'
+          }
+          gh run download $env:GITHUB_RUN_ID --name CloudDock-windows-x64 --dir release
+          if ($LASTEXITCODE) { throw 'Could not download the tested Windows artifact' }
+          ./scripts/windows-signing.ps1
+
+      - name: Upload only the verified portable EXE for SignPath
+        id: unsigned
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CloudDock-signpath-input-${{ github.run_attempt }}
+          path: release/${{ steps.input.outputs.exe }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Request signing and wait for manual approval
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.input.outputs.version) }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+
+      - name: Check Authenticode, publisher and timestamp before updating checksums
+        run: |
+          ./scripts/windows-signing.ps1 -Signed
+          node scripts/checksums.mjs win
+
+      - name: Save verified Windows release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CloudDock-windows-signed
+          path: |
+            release/${{ steps.input.outputs.exe }}
+            release/CloudDock-*-source.zip
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: [desktop, sign-windows]
+    if: >-
+      !cancelled() && !inputs.verify_windows &&
+      (needs.sign-windows.result == 'success' || needs.sign-windows.result == 'skipped') && (
         (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
           !github.event.deleted && needs.desktop.result == 'success') ||
         (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&

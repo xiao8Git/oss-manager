@@ -39,13 +39,20 @@ test('发布 · 仅补发同一标签双平台通过、签名失败且尚未发�
       steps: [{ name: 'Sign macOS app and DMG, notarize and staple', conclusion: 'failure' }] },
     { ...job, name: 'Publish GitHub Release / publish', conclusion: 'skipped' }
   ]
-  function check(record, rows) {
-    return verifyReleaseBuild(record, input, attempt => {
+  function check(record, rows, windowsSigned = false) {
+    return verifyReleaseBuild(record, { ...input, windowsSigned }, attempt => {
       assert.equal(attempt, 1)
       return { jobs: rows, total_count: rows.length }
     })
   }
   assert.equal(check(run, jobs), 'abc')
+  const withWindows = conclusion => [...jobs, { ...job, name: 'Sign Windows with SignPath', conclusion }]
+  assert.equal(check(run, withWindows('skipped')), 'abc')
+  assert.equal(check(run, withWindows('success'), true), 'abc')
+  assert.throws(() => check(run, jobs, true))
+  assert.throws(() => check(run, withWindows('skipped'), true))
+  assert.throws(() => check(run, withWindows('success')))
+  assert.throws(() => check(run, withWindows('failure'), true))
   for (const change of [
     { head_branch: 'main' }, { head_sha: 'other' }, { conclusion: 'success' },
     { event: 'pull_request' }, { head_repository: { id: 2 } }

@@ -1,6 +1,7 @@
 # CloudDock 多云对象存储管理器
 
 [![Build CloudDock](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携版和本机浏览器版。界面参考 [ossbrowser 2.0](https://help.aliyun.com/zh/oss/user-guide/ossbrowser) 的操作习惯，左侧切换账号、收藏和存储桶，右侧浏览对象，顶部查看连接和传输任务。
 
@@ -17,9 +18,19 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 
 **Mac 版已通过 Developer ID 签名和 Apple 公证。** 安装时请从 [GitHub Releases](https://github.com/xiao8Git/oss-manager/releases/latest) 下载正式版。GitHub Actions 的普通 Mac 测试包使用临时签名。
 
-[下载源码 ZIP](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/CloudDock-1.1.1-source.zip) · [下载 SHA256SUMS.txt](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/SHA256SUMS.txt) · [核对下载文件](#核对下载文件)
+[下载源码 ZIP](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/CloudDock-1.1.1-source.zip) · [下载 SHA256SUMS.txt](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/SHA256SUMS.txt) · [核对下载文件](#核对下载文件) · [Code signing policy](#code-signing-policy) · [隐私政策与卸载](docs/privacy.md)
 
 在 Mac 上，按 `⌘N` 新建连接，按 `⌘,` 打开偏好设置。点红色关闭按钮或按 `⌘W` 会隐藏窗口，传输和本次会话继续保留。点 Dock 图标或选择「窗口 → 显示主窗口」即可恢复。按 `⌘Q` 退出应用并结束会话。有任务正在传输时，应用会先询问是否退出。
+
+### Code signing policy
+
+**v1.1.1 的 Windows 便携版未签名。** 项目正在申请 SignPath Foundation 开源项目签名服务。以下声明仅适用于发布说明中明确标为已通过该服务签名的 Windows 便携版 EXE。
+
+> Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Authors, reviewers and signing approvers — [xiao8Git](https://github.com/xiao8Git). External contributions require maintainer review. GitHub and SignPath accounts must use multi-factor authentication.
+- The maintainer checks the source commit, GitHub Actions run and portable EXE before manually approving each signing request. The workflow verifies the publisher, Authenticode signature and timestamp before release.
+- [Privacy policy and uninstallation](docs/privacy.md) · [Windows 签名配置](docs/windows-signing.md) · [macOS 签名与公证](docs/macos-signing.md)
 
 ## 第一次使用
 
@@ -194,7 +205,11 @@ git push origin v1.2.0
 
 两个平台的构建和测试都成功后，[发布工作流](.github/workflows/release.yml) 会核对标签、提交和文件哈希，上传 DMG、EXE、一份源码 ZIP 和统一的 `SHA256SUMS.txt`。带注释的标签使用标签说明作为发布说明，轻量标签使用 GitHub 自动生成的说明。带预发布后缀的标签（如 `v1.2.0-rc.1`）会标记为预发布。已有的 Release 不会被覆盖。
 
-如需复用已有构建，在 **Actions → Publish CloudDock → Run workflow** 选择 `main`，填写版本标签和构建页面网址中 `runs/` 后的数字 ID。该入口只接受本仓库 `main` 推送触发并已成功的 Build CloudDock 构建，要求标签指向该次构建的提交。默认勾选 `verify_only`，按标签对应提交的 `package.json` 验证历史安装包，不改动 Releases。手动正式发布时，取消勾选并使用与当前版本一致、尚未发布的标签。
+如需复用已有构建，在 **Actions → Publish CloudDock → Run workflow** 选择 `main`，填写版本标签和构建页面网址中 `runs/` 后的数字 ID。该入口只接受本仓库 `main` 推送触发并已成功的 Build CloudDock 构建，要求标签指向该次构建的提交。默认勾选 `verify_only`，按标签对应提交的 `package.json` 验证历史安装包，不改动 Releases。仅在未启用 Windows 签名时，可取消勾选并使用与当前版本一致、尚未发布的标签正式发布。
+
+### Windows 签名
+
+按 [SignPath 配置指南](docs/windows-signing.md) 完成申请后，可在 **Build CloudDock** 的 `main` 分支勾选 `verify_windows`，从源码重新构建并试签，不发布版本。启用 `SIGNPATH_ENABLED=true` 后，推送版本标签会自动请求签名。维护者在 SignPath 人工批准后，工作流验证 EXE、更新校验值并继续 Mac 签名和发布。签名或验签失败会停止发布。
 
 ### Mac 签名和 Apple 公证
 
@@ -258,3 +273,7 @@ npm run package
 ### 项目结构
 
 `src` 包含 React 界面、快捷键和传输列表。`shared` 包含服务商预设和共享类型。`server/providers` 是各云 SDK 和本地存储的适配层。`server` 处理连接、范围校验、对象操作和传输。`desktop` 负责桌面窗口、系统凭证保护和保存对话框。`assets` 与 `public` 包含图标和本地工作区初始数据。`tests` 包含自动化测试。
+
+## 开源许可
+
+CloudDock 的项目代码采用 [MIT 许可证](LICENSE)。使用、修改和分发时请保留版权声明及许可文本。随附的第三方组件各自遵循其原有许可。

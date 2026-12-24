@@ -10,6 +10,28 @@ async function sendFile(p: Page, name: string, text: string) {
   await expect(item(p, name)).toBeVisible()
 }
 
+test('对象详情 · 单选文件可查看本地属性，文件夹和批量菜单不显示元数据入口', async ({ ui: p }) => {
+  const headers = menu(p, 'HTTP 头与元数据')
+  await item(p, '产品设计').click({ button: 'right' })
+  await expect(menu(p, '文件夹详情')).toBeVisible()
+  await expect(headers).toHaveCount(0)
+  await p.keyboard.press('Escape')
+  await p.locator('[data-object="theme-config.json"] .col-size').click()
+  await p.getByLabel('选择 README.md', { exact: true }).check()
+  await btn(p, '更多').click()
+  await expect(menu(p, '复制到')).toBeVisible()
+  await expect(headers).toHaveCount(0)
+  await p.locator('.file-heading h1').click()
+  await p.getByLabel('选择 README.md', { exact: true }).uncheck()
+  await expect(p.getByLabel('选择 theme-config.json', { exact: true })).toBeChecked()
+  await btn(p, '更多').click()
+  await headers.click()
+  await expect(dialog(p)).toContainText('本地对象属性')
+  await expect(dialog(p)).toContainText('application/json')
+  await expect(dialog(p)).toContainText('没有自定义元数据')
+  await expect(dialog(p)).not.toContainText('.bin')
+})
+
 test('本地工作区 · 目录、搜索、网格、收藏、预览编辑、重命名、复制、删除和重新加载', async ({ ui: p }) => {
   await item(p, '产品设计').click()
   await expect(item(p, '品牌配色.json')).toBeVisible()

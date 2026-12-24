@@ -12,10 +12,12 @@ export function oosKeys(count: number, prefix = '') {
 export async function oosServer(raw: string[], options: {
   cap?: number; mode?: 'normal' | 'false-end' | 'no-flag' | 'no-marker' | 'no-both' | 'loop' | 'deny-second'
   encoded?: boolean; inclusive?: boolean
+  pause?: (prefix: string, limit: number, recursive: boolean) => boolean
 } = {}) {
   const keys = [...raw].sort(order)
   const requests: { method: string; limit: number; marker: string; token: string; after: string; prefix: string; delimiter: string; v2: boolean }[] = []
   const tokens = new Map<string, string>()
+  const cancelled: string[] = []
   const server = createServer((req, res) => {
     const params = new URL(req.url!, 'http://localhost').searchParams
     const limit = Number(params.get('max-keys'))
@@ -32,6 +34,10 @@ export async function oosServer(raw: string[], options: {
     requests.push({ method: req.method!, limit, marker, token, after, prefix, delimiter, v2 })
     res.setHeader('Content-Type', 'application/xml')
     if (req.method !== 'GET' || !limit || (token && !tokens.has(token))) return res.writeHead(400).end('<Error><Code>InvalidRequest</Code></Error>')
+    if (options.pause?.(prefix, limit, !delimiter)) {
+      res.once('close', () => cancelled.push(prefix))
+      return
+    }
     if (options.mode === 'deny-second' && from) return res.writeHead(403).end('<Error><Code>AccessDenied</Code></Error>')
     const entries = new Map<string, boolean>()
     for (const key of keys) {
@@ -64,5 +70,5 @@ export async function oosServer(raw: string[], options: {
   if (!addr || typeof addr === 'string') throw new Error('No port')
   const config = { ...draft('ctyun'), name: '天翼云分页验证', endpoint: 'http://127.0.0.1:' + addr.port,
     bucket: 'oos-test', pathStyle: true, readOnly: true, accessKey: 'local-oos-test', secretKey: 'local-oos-test-secret' }
-  return { config, requests, close() { server.close(); server.closeAllConnections() } }
+  return { config, requests, cancelled, close() { server.close(); server.closeAllConnections() } }
 }

@@ -17,6 +17,79 @@ const close = (p: Page) => dialog(p).getByText('关闭', { exact: true }).click(
 const checkWidth = async (p: Page) => expect(await dialog(p).locator('.modal-body').evaluate(el =>
   el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
 
+test('对象详情 · 只用 HEAD 查看、筛选、复制和刷新 HTTP 头与元数据', async ({ ui: p }) => {
+  const api = await aclServer()
+  try {
+    await connect(p, api.config, true)
+    const head = () => api.requests.filter(r => r.path.endsWith(testObject)).map(r => r.method)
+    const receipt = 'finance +%2F# <tag>'
+    api.state.headers = {
+      'Content-Type': 'application/pdf', 'Content-Length': '687246', 'ETag': '"abc"',
+      'x-amz-meta-department': receipt, 'x-amz-meta-empty': '', 'x-amz-meta-long': 'a'.repeat(1024),
+      'Cache-Control': 'private, max-age=3600', 'Set-Cookie': 'secret-value', 'x-amz-security-token': 'secret-value'
+    }
+    await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+      value: { async writeText(value: string) { document.body.dataset.copied = value } }
+    }))
+    const clipboard = () => p.locator('body').getAttribute('data-copied')
+    await item(p, testObject).click({ button: 'right' })
+    await menu(p, 'HTTP 头与元数据').click()
+    const d = dialog(p)
+    await expect(d.getByRole('table', { name: 'HTTP 响应头' })).toContainText('Content-Length')
+    await expect(d.getByRole('table', { name: '自定义元数据' })).toContainText(receipt)
+    await expect(d).toContainText('空值')
+    await expect(d).not.toContainText('secret-value')
+    await expect(d.getByText('只读', { exact: true })).toBeVisible()
+    await expect(d.getByRole('button', { name: /保存|修改|编辑|删除/ })).toHaveCount(0)
+    await btn(p, '复制 x-amz-meta-department 的值').click()
+    expect(await clipboard()).toBe(receipt)
+    await btn(p, '复制全部').click()
+    expect(await clipboard()).toContain('x-amz-meta-department: ' + receipt)
+    expect(await clipboard()).toContain('ETag: "abc"')
+    const search = p.getByLabel('筛选头信息和元数据')
+    await search.fill('MAX-AGE')
+    await expect(d.locator('tr')).toHaveCount(1)
+    await btn(p, '复制结果').click()
+    expect(await clipboard()).toBe('Cache-Control: private, max-age=3600')
+    await search.fill('DEPARTMENT')
+    await expect(d.locator('tr')).toHaveCount(1)
+    await search.fill('missing')
+    await expect(d).toContainText('没有匹配的名称或值')
+    await expect(btn(p, '复制结果')).toBeDisabled()
+    await btn(p, '清空筛选').click()
+    await btn(p, '基本信息').click()
+    await expect(d).toContainText('application/pdf')
+    await btn(p, 'HTTP 头与元数据').click()
+    expect(head()).toEqual(['HEAD'])
+    await p.setViewportSize({ width: 375, height: 650 })
+    await checkWidth(p)
+    expect(await d.locator('.header-list').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+    api.state.headers = { 'Content-Type': 'application/json', 'ETag': '"new"' }
+    await search.fill('etag')
+    await btn(p, '刷新对象信息').click()
+    await expect(d).toContainText('"new"')
+    await expect(search).toHaveValue('etag')
+    await expect(d.locator('tr')).toHaveCount(1)
+    await btn(p, '清空筛选').click()
+    await expect(d).toContainText('没有自定义元数据')
+    await expect(d).not.toContainText(receipt)
+    expect(head()).toEqual(['HEAD', 'HEAD'])
+    await close(p)
+    await p.setViewportSize({ width: 1280, height: 800 })
+    api.state.headStatus = 403
+    await btn(p, testObject + ' 更多操作').click()
+    await menu(p, '对象详情').click()
+    await expect(dialog(p).getByRole('alert')).toBeVisible()
+    api.state.headStatus = 200
+    await btn(p, '重试').click()
+    await expect(dialog(p)).toContainText('application/json')
+    await btn(p, 'HTTP 头与元数据').click()
+    await expect(dialog(p)).toContainText('"new"')
+    expect(head()).toEqual(['HEAD', 'HEAD', 'HEAD', 'HEAD'])
+    expect(api.writes()).toEqual([])
+  } finally { api.close() }
+})
+
 test('只读连接 · 多域名设置、签名切换、访问链接、清除设置和权限只读', async ({ ui: p }) => {
   const api = await aclServer()
   try {

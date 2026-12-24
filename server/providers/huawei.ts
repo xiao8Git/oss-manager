@@ -1,4 +1,6 @@
 import { Readable } from 'node:stream'
+import type { IncomingMessage } from 'node:http'
+import { objectHeaders } from './headers'
 import type { AclChange, AclData, AclTarget } from '../../shared/acl'
 import { grantAcl, type NativeGrant } from './grants'
 import { folder, type AccessDomain, type Page, type Bucket } from '../../shared/model'
@@ -100,11 +102,17 @@ export class HuaweiStore extends CloudStore implements Store {
     }
   }
   async head(bucket: string, key: string) {
-    const x = await this.run('getObjectMetadata', bucket, { Key: key })
+    // Depending on signature negotiation, the SDK's parsed Metadata can
+    // contain only x-amz-meta-* even when OBS actually returned x-obs-meta-*.
+    let headers: IncomingMessage['headers'] = {}
+    const x = await this.run('getObjectMetadata', bucket, {
+      Key: key, ResponseHook: (res: IncomingMessage) => { headers = res.headers }
+    })
+    const properties = objectHeaders(headers, x.Metadata)
     return {
       key, folder: key.endsWith('/'), size: Number(x.ContentLength || 0), modified: isoDate(x.LastModified),
       etag: cleanEtag(x.ETag), contentType: x.ContentType || 'application/octet-stream',
-      storageClass: x.StorageClass || 'STANDARD', metadata: x.Metadata
+      storageClass: x.StorageClass || properties.headers['x-obs-storage-class'] || 'STANDARD', ...properties
     }
   }
   async read(bucket: string, Key: string, end?: number) {

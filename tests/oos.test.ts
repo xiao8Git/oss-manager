@@ -2,7 +2,7 @@ import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { S3Store } from '../server/providers/s3'
 import { listOos } from '../server/providers/oos-list'
-import { searchByName } from '../server/search'
+import { listPage } from '../server/listing'
 import { oosKeys, oosServer, order } from './oos-server'
 
 const query = { prefix: '', limit: 1000, recursive: false }
@@ -143,24 +143,24 @@ test('递归搜索 · 跨页查找深层文件名，第二页从匹配位置恢�
   for (const v1 of [true, false]) {
     const { store, requests } = await setup(t, keys, { mode: 'false-end' }, v1)
     const input = { bucket: 'oos-test', profileId: 'test', prefix, search: '报表', recursive: true }
-    const first = await searchByName(store, input, 1000)
+    const first = await listPage(store, input, 1000)
     assert.equal(first.objects.length, 1000)
     assert.ok(first.next)
-    const second = await searchByName(store, { ...input, cursor: first.next }, 1000)
+    const second = await listPage(store, { ...input, cursor: first.next }, 1000)
     assert.equal(second.next, undefined)
     assert.deepEqual([...first.objects, ...second.objects].map(x => x.key), matches)
-    assert.deepEqual((await searchByName(store, { ...input, search: '不存在' }, 1000)).objects, [])
+    assert.deepEqual((await listPage(store, { ...input, search: '不存在' }, 1000)).objects, [])
     assert.ok(requests.every(r => r.prefix === prefix && !r.delimiter && r.method === 'GET'))
   }
 })
 
 test('递归搜索 · 取消、无效游标和已改变的结果不会悄悄跳过文件', async t => {
   const { store, requests } = await setup(t, oosKeys(1200), {})
-  const input = { bucket: 'oos-test', profileId: 'test', prefix: '', search: '00' }
-  await assert.rejects(searchByName(store, input, 1000, AbortSignal.abort()), { name: 'AbortError' })
-  await assert.rejects(searchByName(store, { ...input, cursor: 'broken' }, 1000), /标记无效/)
+  const input = { bucket: 'oos-test', profileId: 'test', prefix: '', search: '00', recursive: true }
+  await assert.rejects(listPage(store, input, 1000, AbortSignal.abort()), { name: 'AbortError' })
+  await assert.rejects(listPage(store, { ...input, cursor: 'broken' }, 1000), /标记无效/)
   assert.equal(requests.length, 0)
-  await assert.rejects(searchByName(store, { ...input, cursor: '[null,"deleted"]' }, 1000), /发生了变化/)
+  await assert.rejects(listPage(store, { ...input, cursor: '["files",null,"deleted"]' }, 1000), /发生了变化/)
 })
 
 test('天翼云 · 缺少结束信息且响应小于请求的 MaxKeys 时仍然继续', async () => {

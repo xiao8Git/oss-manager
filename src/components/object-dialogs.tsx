@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowDownToLine, ArrowUp, ChevronRight, Copy, ExternalLink, Folder, Globe, Link2, LoaderCircle, PencilLine, Save, Trash2
+  ArrowDownToLine, ArrowUp, ChevronRight, Copy, ExternalLink, Folder, Globe, Info, Link2, LoaderCircle,
+  LockKeyhole, PencilLine, Save, TableProperties, Trash2
 } from 'lucide-react'
 import { formatSize, formatTime, leaf, parentOf, type Bucket, type ObjectItem, type Mutation, type Place, type Profile, type Preview, type Job } from '../../shared/model'
 import { call, copyText, message } from '../api'
@@ -9,9 +10,10 @@ import { ItemIcon } from './icons'
 import { Btn, Empty, Field, IconButton, Modal, Notice, Spinner } from './ui'
 
 import { AclDialog } from './acl'
+import { ObjectHeaders } from './object-headers'
 import { useFolders } from '../folders'
 
-export type ObjectAction = 'mkdir' | 'rename' | 'remove' | 'copy' | 'move' | 'info' | 'preview' | 'share' | 'address' | 'acl'
+export type ObjectAction = 'mkdir' | 'rename' | 'remove' | 'copy' | 'move' | 'info' | 'headers' | 'preview' | 'share' | 'address' | 'acl'
 export type ActionState = { kind: ObjectAction; items: ObjectItem[] }
 type Props = ActionState & {
   bucket: Bucket; manageDomains: () => void
@@ -236,21 +238,41 @@ function DestinationDialog(props: Props) {
 
 function InfoDialog(props: Props) {
   const { items: [item], close, profile, place } = props
+  const [headers, setHeaders] = useState(!item.folder && props.kind === 'headers')
+  const [revision, setRevision] = useState(0)
+  const refresh = () => setRevision(value => value + 1)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const info = useRequest(async signal => {
     if (item.folder) return { plan: await call('plan', target(props), signal) }
     return { file: await call('head', ref(props), signal) }
-  }, [])
+  }, [revision])
   const file = info.data?.file
   const plan = info.data?.plan
   const path = objectPath(profile, place.bucket, item.key)
-  return <Modal title={item.folder ? '文件夹详情' : '对象详情'} width={535} onClose={close} footer={<>
+  return <Modal title={item.folder ? '文件夹详情' : '对象详情'} width={item.folder ? 535 : 704}
+    className="info-dialog" onClose={close} footer={<>
+    {headers && <span className="muted-row"><LockKeyhole size={14}/>只读</span>}
+    <span className="spacer"/>
     <Btn icon={Copy} onClick={() => copyText(path).then(() => setCopied(true), e => setError(message(e)))}>{copied ? '已复制' : '复制路径'}</Btn>
     <Btn tone="primary" onClick={close}>关闭</Btn>
   </>}>
     <div className="stack">
-      <Selected items={[item]}/>
+      {item.folder ? <Selected items={[item]}/> : <>
+        <div className="info-target">
+          <ItemIcon item={item} size={34}/>
+          <div>
+            <strong className="ellipsis" title={item.key}>{leaf(item.key)}</strong>
+            <small className="ellipsis" title={path}>{path}</small>
+          </div>
+          <span>{formatSize(file?.size ?? item.size)}</span>
+        </div>
+        <div className="link-modes" role="group" aria-label="对象详情视图">
+          <button type="button" aria-pressed={!headers} onClick={() => setHeaders(false)}><Info size={16}/>基本信息</button>
+          <button type="button" aria-pressed={headers} onClick={() => setHeaders(true)}><TableProperties size={16}/>HTTP 头与元数据</button>
+        </div>
+      </>}
+      {headers ? <ObjectHeaders file={file} local={profile.provider === 'local'} refresh={refresh}/> :
       <dl className="details">
         <dt>对象路径</dt><dd>{path}</dd>
         <dt>连接</dt><dd>{profile.name}</dd>
@@ -261,12 +283,14 @@ function InfoDialog(props: Props) {
           <dt>修改时间</dt><dd>{formatTime(file.modified)}</dd>
           <dt>内容类型</dt><dd>{file.contentType}</dd>
           <dt>ETag</dt><dd>{file.etag || '—'}</dd>
-          {!!Object.keys(file.metadata || {}).length && <><dt>自定义元数据</dt><dd>{JSON.stringify(file.metadata)}</dd></>}
+          <dt>自定义元数据</dt><dd><Btn tone="link" onClick={() => setHeaders(true)}>
+            {Object.keys(file.metadata || {}).length} 项<ChevronRight size={15}/></Btn></dd>
         </>}
         {plan && <><dt>对象数</dt><dd>{plan.count}（含目录标记）</dd><dt>大小</dt><dd>{formatSize(plan.bytes)}</dd></>}
-      </dl>
-      {info.loading && <Spinner/>}
-      {(info.error || error) && <Notice tone="error">{info.error || error}</Notice>}
+      </dl>}
+      {info.loading && <Spinner label={item.folder ? '正在统计文件夹…' : '正在读取对象信息…'}/>}
+      {info.error && <Notice tone="error">{info.error} <Btn tone="link" onClick={refresh}>重试</Btn></Notice>}
+      {error && <Notice tone="error">{error}</Notice>}
     </div>
   </Modal>
 }
@@ -413,7 +437,7 @@ export function ObjectDialog(props: Props) {
     case 'mkdir': case 'rename': return <NameDialog {...props}/>
     case 'remove': return <RemoveDialog {...props}/>
     case 'move': case 'copy': return <DestinationDialog {...props}/>
-    case 'info': return <InfoDialog {...props}/>
+    case 'info': case 'headers': return <InfoDialog {...props}/>
     case 'preview': return <PreviewDialog {...props}/>
     case 'share': case 'address': return <ShareDialog {...props}/>
     case 'acl': return <AclDialog profile={props.profile} close={props.close}

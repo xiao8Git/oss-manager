@@ -1,4 +1,5 @@
 import COS from 'cos-nodejs-sdk-v5'
+import { objectHeaders } from './headers'
 import type { AclChange, AclData, AclTarget } from '../../shared/acl'
 import { grantAcl, groupUri } from './grants'
 import type { Readable } from 'node:stream'
@@ -64,11 +65,11 @@ export class TencentStore extends CloudStore implements Store {
   async head(bucket: string, key: string) {
     const r = await this.client.headObject({ ...this.base(bucket), Key: key })
     const h = (r.headers || {}) as Record<string, string>
-    const metadata = Object.fromEntries(Object.entries(h).filter(([k]) => k.startsWith('x-cos-meta-')).map(([k, v]) => [k.slice(11), v]))
     return {
       key, folder: key.endsWith('/'), size: Number(h['content-length'] || 0),
       modified: isoDate(h['last-modified']), etag: cleanEtag(r.ETag || h.etag),
-      contentType: h['content-type'] || 'application/octet-stream', storageClass: h['x-cos-storage-class'] || 'STANDARD', metadata
+      contentType: h['content-type'] || 'application/octet-stream', storageClass: h['x-cos-storage-class'] || 'STANDARD',
+      ...objectHeaders(h)
     }
   }
   async read(bucket: string, Key: string, end?: number) {

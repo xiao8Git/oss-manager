@@ -3,7 +3,7 @@ import {
   ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpDown, ArrowUpFromLine,
   ChevronDown, ChevronLeft, ChevronRight, CircleAlert, ClipboardCopy, Copy, Ellipsis, Eye, FileSearch,
   FolderInput, FolderOpen, FolderPlus, Folders, Grid2x2, Info, Link2, List, ListFilter,
-  Globe, MapPin, PencilLine, RefreshCw, Search, ShieldCheck, Star, Trash2, UploadCloud, X
+  Globe, MapPin, PencilLine, RefreshCw, Search, ShieldCheck, Star, TableProperties, Trash2, UploadCloud, X
 } from 'lucide-react'
 import { formatSize, formatTime, leaf, parentOf, type ObjectItem } from '../../shared/model'
 import { call, copyText, message } from '../api'
@@ -36,6 +36,8 @@ export function FilePane(pane: PaneProps) {
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   const [recursive, setRecursive] = useState(false)
+  const [foldersFirst, setFoldersFirst] = useState(true)
+  const [slow, setSlow] = useState(false)
   const [cursors, setCursors] = useState<string[]>([])
   const [sort, setSort] = useState<Sort>('key')
   const [desc, setDesc] = useState(false)
@@ -58,8 +60,15 @@ export function FilePane(pane: PaneProps) {
   }, [query, search])
   useEffect(() => { setCursors([]) }, [settings.page])
   const cursor = cursors.at(-1)
-  const listing = useRequest(signal => call('list', { ...place, search, recursive, limit: settings.page, cursor }, signal),
-    [search, recursive, settings.page, cursor, version, profile])
+  const listing = useRequest(signal => call('list', { ...place, search, recursive, foldersFirst, limit: settings.page, cursor }, signal),
+    [search, recursive, foldersFirst, settings.page, cursor, version, profile])
+  useEffect(() => {
+    setSlow(false)
+    if (!foldersFirst || !listing.loading) return
+    const timer = setTimeout(() => setSlow(true), 1500)
+    return () => clearTimeout(timer)
+  }, [listing.loading, foldersFirst, cursor, search, recursive, settings.page])
+  const changeGrouping = () => { setFoldersFirst(!foldersFirst); setCursors([]) }
   const next = listing.data?.next
   const repeated = !!next && cursors.includes(next)
   const items = useMemo(() => sorted(listing.data?.objects || [], sort, desc), [listing.data, sort, desc])
@@ -94,7 +103,7 @@ export function FilePane(pane: PaneProps) {
   useEffect(() => {
     clear()
     if (scroll.current) scroll.current.scrollTop = 0
-  }, [version, cursor, search, recursive, settings.page])
+  }, [version, cursor, search, recursive, foldersFirst, settings.page])
   useEffect(() => { if (check.current) check.current.indeterminate = !!chosen.length && !all }, [all, chosen.length, grid])
   useEffect(() => {
     if (!active) return
@@ -148,6 +157,7 @@ export function FilePane(pane: PaneProps) {
       { label: '获取访问地址', icon: Globe, action: () => show('address', values) },
       { label: '对象 ACL', icon: ShieldCheck, action: () => show('acl', values) }
     )
+    if (single && !x.folder) list.push({ label: 'HTTP 头与元数据', icon: TableProperties, action: () => show('headers', values) })
     if (single) list.push({ label: '复制对象路径', icon: ClipboardCopy, action: () => copyKey(x) })
     if (single && x.folder) {
       const f = { ...place, prefix: x.key }
@@ -233,7 +243,7 @@ export function FilePane(pane: PaneProps) {
       </div>
       <div className="spacer"/>
       <div className="row file-tools">
-        <div className={'input-icon search-files' + (recursive ? ' filtered' : '')}>
+        <div className={'input-icon search-files' + (recursive || !foldersFirst ? ' filtered' : '')}>
           <Search size={16}/><input ref={input} value={query} aria-label="按前缀搜索文件"
             placeholder={recursive ? '递归搜索文件名' : '搜索文件前缀'} onChange={e => setQuery(e.target.value)}
             title={recursive ? '匹配子目录中的文件名前缀。含 / 时按相对路径前缀搜索。' : '按当前目录中的名称前缀搜索'}
@@ -243,7 +253,8 @@ export function FilePane(pane: PaneProps) {
             }}/>
           {query && <IconButton label="清空文件搜索" size={14} icon={X} onClick={() => setQuery('')}/>}
           <Menu items={[{ label: '当前目录', icon: FolderOpen, checked: !recursive, action: () => { setRecursive(false); setCursors([]) } },
-            { label: '递归列出子目录', icon: Folders, checked: recursive, action: () => { setRecursive(true); setCursors([]) } }]}>
+            { label: '递归列出子目录', icon: Folders, checked: recursive, action: () => { setRecursive(true); setCursors([]) } },
+            { label: '跨页目录优先', icon: List, divider: true, checked: foldersFirst, action: changeGrouping }]}>
             {show => <IconButton icon={ListFilter} size={16} label="搜索范围" onClick={show}/>}
           </Menu>
         </div>
@@ -272,7 +283,11 @@ export function FilePane(pane: PaneProps) {
       <div className="file-body scroll" ref={scroll} onClick={e => { if (e.target === e.currentTarget) clear() }}>
         {listing.loading ? recursive && search && !search.includes('/') ?
           <Empty title="正在搜索子目录…" icon={FileSearch} description="正在逐页查找文件名前缀，大目录可能需要较长时间。">
-            <Btn onClick={() => { setQuery(''); setSearch(''); setCursors([]) }}>停止搜索</Btn>
+            <Btn onClick={() => { setQuery(''); setSearch(''); setRecursive(false); setCursors([]) }}>停止搜索</Btn>
+            {slow && foldersFirst && <Btn onClick={changeGrouping}>仅本页目录优先</Btn>}
+          </Empty> : slow && foldersFirst ?
+          <Empty title="正在查找后续页的文件夹…" description="跨页目录优先可能需要列举整个目录。大目录可切换为仅本页目录优先。">
+            <Btn onClick={changeGrouping}>仅本页目录优先</Btn>
           </Empty> : <Spinner label="正在加载文件…"/> :
           listing.error ? <Empty title="文件列表加载失败" description={listing.error} icon={CircleAlert}><Btn onClick={refresh}>重试本页</Btn></Empty> :
           !items.length ? search ? <Empty title={next ? '本页没有匹配的文件' : '没有找到匹配的文件'} icon={FileSearch}
@@ -322,6 +337,7 @@ export function FilePane(pane: PaneProps) {
       {chosen.length ? <><b>已选择 {chosen.length} 项</b><Btn tone="link" onClick={clear}>取消选择</Btn></> :
         <><span>本页 {dirs} 个文件夹，{items.length - dirs} 个文件</span><span className="middle-dot">·</span><span>{formatSize(bytes)}</span></>}
       <span className="spacer"/>
+      {!foldersFirst && <Btn tone="link" onClick={changeGrouping}>恢复跨页目录优先</Btn>}
       {repeated && <span role="alert" className="danger-text">分页标记重复，请刷新</span>}
       <select aria-label="每页显示数量" value={settings.page} onChange={e => { setCursors([]); update({ page: Number(e.target.value) }) }}>
         {[20, 50, 100, 200, 500, 1000].map(n => <option key={n} value={n}>{n} 条 / 页</option>)}

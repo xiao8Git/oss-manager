@@ -120,7 +120,14 @@ export class LocalStore implements Store {
   }
   async head(bucket: string, key: string) {
     const { blob: _, ...details } = this.object(bucket, key)
-    return details
+    return {
+      ...details,
+      headers: {
+        'Content-Type': details.contentType, 'Content-Length': String(details.size),
+        ...(details.modified && { 'Last-Modified': new Date(details.modified).toUTCString() }),
+        ...(details.etag && { ETag: details.etag })
+      }
+    }
   }
   async read(bucket: string, key: string, end?: number) {
     return createReadStream(this.blobPath(this.object(bucket, key).blob), { end })

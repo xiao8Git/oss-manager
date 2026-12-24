@@ -55,6 +55,51 @@ test('天翼云 · 1000 条分页、末页、返回、搜索与切换页大小',
   } finally { api.close() }
 })
 
+test('天翼云 · 切换快速分页时从第一页开始，恢复跨页目录优先后仍能看到末尾目录', async ({ ui: p }) => {
+  const files = oosKeys(43)
+  const api = await oosServer([...files, 'zDir/readme.txt'])
+  try {
+    await p.getByLabel('每页显示数量').selectOption('20')
+    await connect(p, api)
+    const first = p.locator('.file-row').first()
+    await expect(first).toHaveAttribute('data-object', 'zDir/')
+    await btn(p, '下一页').click()
+    await expect(first).toHaveAttribute('data-object', files[19])
+    await btn(p, '搜索范围').click()
+    await menu(p, '跨页目录优先').click()
+    await expect(first).toHaveAttribute('data-object', files[0])
+    await expect(btn(p, '上一页')).toBeDisabled()
+    await btn(p, '下一页').click()
+    await expect(first).toHaveAttribute('data-object', files[20])
+    await btn(p, '恢复跨页目录优先').click()
+    await expect(first).toHaveAttribute('data-object', 'zDir/')
+    await expect(btn(p, '上一页')).toBeDisabled()
+    expect(api.requests.every(r => r.method === 'GET')).toBeTruthy()
+  } finally { api.close() }
+})
+
+test('天翼云 · 加载缓慢时可切换为本页优先，停止搜索会取消进行中的云端请求', async ({ ui: p }) => {
+  const api = await oosServer(['a.txt', 'dir/nested.txt'], {
+    pause: (prefix, limit, recursive) => limit === 500 && (prefix === 'a' || (recursive && !prefix))
+  })
+  try {
+    await connect(p, api)
+    const input = p.getByLabel('按前缀搜索文件')
+    await input.fill('a')
+    await btn(p, '仅本页目录优先').click()
+    await expect(p.locator('.file-row')).toHaveCount(1)
+    await expect.poll(() => api.cancelled).toEqual(['a'])
+    await btn(p, '搜索范围').click()
+    await menu(p, '递归列出子目录').click()
+    await expect.poll(() => api.requests.some(r => !r.delimiter && r.limit === 500)).toBe(true)
+    await btn(p, '停止搜索').click()
+    await expect.poll(() => api.cancelled).toEqual(['a', ''])
+    await expect(input).toHaveValue('')
+    await expect(p.locator('.file-row').first()).toHaveAttribute('data-object', 'dir/')
+    expect(api.requests.every(r => r.method === 'GET')).toBeTruthy()
+  } finally { api.close() }
+})
+
 test('天翼云 · 目录树能继续到后面的文件夹，递归搜索可跨整页查找子目录中的文件', async ({ ui: p }) => {
   test.setTimeout(75000)
   const nested = 'zDir/部门/项目/报表+%2F.xlsx'
@@ -64,6 +109,24 @@ test('天翼云 · 目录树能继续到后面的文件夹，递归搜索可跨�
   try {
     await p.getByLabel('每页显示数量').selectOption('1000')
     await connect(p, api)
+    const rows = p.locator('.file-row')
+    await expect(rows).toHaveCount(1000, { timeout: 15000 })
+    const keysOnPage = () => rows.evaluateAll(items => items.map(el => el.getAttribute('data-object')!))
+    const first = await keysOnPage()
+    expect(first.slice(0, 31)).toEqual([...Array.from({ length: 30 }, (_, i) => 'dir-' + i + '/'), 'zDir/'])
+    expect(first.slice(31)).toEqual(oosKeys(969, 'm-'))
+    await btn(p, '文件名称').click()
+    await expect(rows.first()).toHaveAttribute('data-object', 'zDir/')
+    await btn(p, '网格视图').click()
+    await btn(p, '大小').click()
+    expect((await keysOnPage()).slice(0, 31).every(key => key.endsWith('/'))).toBeTruthy()
+    await btn(p, '下一页').click()
+    await expect(rows).toHaveCount(61)
+    expect(await keysOnPage()).toEqual(oosKeys(1030, 'm-').slice(969))
+    await btn(p, '上一页').click()
+    await expect(rows).toHaveCount(1000)
+    expect(await keysOnPage()).toEqual(first)
+    await btn(p, '列表视图').click()
     const rootTree = p.locator('.tree-nodes').first()
     await expect(rootTree.locator('button.tree-row')).toHaveCount(30)
     await rootTree.getByRole('button', { name: '加载更多文件夹' }).click()
@@ -73,7 +136,6 @@ test('天翼云 · 目录树能继续到后面的文件夹，递归搜索可跨�
     await menu(p, '递归列出子目录').click()
     const input = p.getByLabel('按前缀搜索文件')
     await input.fill('报表')
-    const rows = p.locator('.file-row')
     await expect(rows).toHaveCount(1, { timeout: 15000 })
     await expect(rows.first()).toHaveAttribute('data-object', nested)
     expect(api.requests.some(r => r.prefix === 'zDir/' && !r.delimiter && !!r.marker)).toBeTruthy()

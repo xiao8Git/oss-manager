@@ -16,6 +16,7 @@ import { providers } from '../../shared/providers'
 import type { AclChange, AclData, AclTarget } from '../../shared/acl'
 import { grantAcl, groupUri } from './grants'
 import { listOos, type ListBatch } from './oos-list'
+import { objectHeaders } from './headers'
 import { CloudStore, cleanEtag, isoDate, nextMarker, UserError, InvalidListing, type Store, type Query, type Multipart } from '../store'
 
 export class S3Store extends CloudStore implements Store {
@@ -112,11 +113,20 @@ export class S3Store extends CloudStore implements Store {
     return { objects, truncated: result.IsTruncated, marker, maxKeys: result.MaxKeys }
   }
   async head(Bucket: string, Key: string) {
-    const x = await this.client(Bucket).send(new HeadObjectCommand({ Bucket, Key }))
+    const command = new HeadObjectCommand({ Bucket, Key })
+    // Capture raw values on this command only. Shared clients can handle
+    // simultaneous HEADs, and SDK date/ETag fields may be normalized.
+    let headers: Record<string, string> = {}
+    command.middlewareStack.add(next => async args => {
+      const result = await next(args)
+      headers = (result.response as { headers: Record<string, string> }).headers
+      return result
+    }, { step: 'deserialize', name: 'captureObjectHeaders' })
+    const x = await this.client(Bucket).send(command)
     return {
       key: Key, folder: Key.endsWith('/'), size: Number(x.ContentLength || 0), etag: cleanEtag(x.ETag),
       contentType: x.ContentType || 'application/octet-stream', modified: isoDate(x.LastModified),
-      storageClass: x.StorageClass || 'STANDARD', metadata: x.Metadata
+      storageClass: x.StorageClass || 'STANDARD', ...objectHeaders(headers, x.Metadata)
     }
   }
 

@@ -18,6 +18,7 @@ export async function aclServer(provider: Provider = 's3') {
     name: '测试连接', cname: provider === 'aliyun' || provider === 'tencent', pathStyle: !['tencent', 'aliyun'].includes(provider) }
   const requests: { method: string; path: string; acl: boolean; policy: boolean; body: string; preset?: string; signed: boolean }[] = []
   const state = {
+    headers: {} as Record<string, string>, headStatus: 200,
     bucket: 'private', object: 'private', deny: 0, disabled: false, ignore: false, failVerification: false,
     policy: null as string | null, missing: provider === 'tencent' ? 'NoSuchPolicy' : 'NoSuchBucketPolicy'
   }
@@ -33,7 +34,10 @@ export async function aclServer(provider: Provider = 's3') {
     requests.push({ path, method, body, acl, policy, preset, signed: !!req.headers.authorization })
     res.setHeader('Content-Type', 'application/xml')
     res.setHeader('x-obs-api', '3.0')
-    if (method === 'HEAD') return res.end()
+    if (method === 'HEAD') {
+      if (path.endsWith('.pdf')) res.writeHead(state.headStatus, state.headers)
+      return res.end()
+    }
     if (policy && !acl && !path.endsWith('.pdf')) {
       if (state.deny) return res.writeHead(state.deny).end('<Error><Code>AccessDenied</Code><Message>Policy</Message></Error>')
       if (method === 'GET') {

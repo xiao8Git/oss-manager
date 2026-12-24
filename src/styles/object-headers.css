@@ -1,0 +1,50 @@
+.info-dialog .stack { gap: 14px }
+.info-target { display: flex; align-items: center; gap: 11px; padding: 0 3px }
+.info-target > div { min-width: 0 }
+.info-target strong { font-size: 14px; color: var(--text); font-weight: 600 }
+.info-target small { color: var(--muted); font-size: 12.5px; margin-top: 1px; user-select: text; unicode-bidi: isolate }
+.info-target > span:last-child { margin-left: auto; white-space: nowrap; color: var(--muted); font-size: 13px }
+.info-dialog .details { gap: 13px 10px; padding: 3px }
+.info-dialog .details .btn { gap: 3px }
+.object-headers { display: grid; gap: 12px; min-width: 0 }
+.header-tools .input-icon { flex: 1 }
+.header-tools .btn { min-width: 105px }
+.header-list {
+  height: clamp(200px, calc(100dvh - 376px), 440px); border: 1px solid var(--line);
+  border-radius: 9px; overscroll-behavior: contain
+}
+.header-list h3 {
+  display: flex; align-items: center; gap: 7px; position: sticky; top: 0; z-index: 1;
+  background: var(--soft); padding: 8px 13px; color: var(--ink); font-size: 13px; border-bottom: 1px solid var(--line)
+}
+.header-list h3 svg { color: var(--accent) }
+.header-list h3 span {
+  color: var(--blue-text); font-size: 11px; line-height: 18px; min-width: 20px; padding: 0 5px;
+  text-align: center; background: var(--accent-soft); border-radius: 10px; font-weight: 600
+}
+.header-list section + section { border-top: 1px solid var(--line) }
+.header-list table { border-collapse: collapse; table-layout: fixed; width: 100%; text-align: left; font-size: 13px }
+.header-list tr + tr { border-top: 1px solid var(--line) }
+.header-list tr:hover { background: var(--hover) }
+.header-list th, .header-list td:first-of-type {
+  padding: 8px 13px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; unicode-bidi: isolate
+}
+.header-list th { width: 36%; font-weight: 500; color: var(--ink); border-right: 1px solid var(--line) }
+.header-list th span, .header-list em { color: var(--muted); font-weight: 400; font-style: normal }
+.header-list td:first-of-type { color: var(--text); font: 12.5px/1.55 Consolas, Menlo, monospace }
+.header-list td:last-of-type { width: 38px; padding: 0 6px 0 0 }
+.header-list .icon-btn { color: var(--muted); width: 29px; height: 28px }
+.header-list .copied { color: var(--green) }
+.header-empty { text-align: center; padding: 17px 10px; color: var(--muted); font-size: 13px }
+@media (max-width: 530px) {
+  .info-dialog .link-modes button { font-size: 12px; gap: 4px }
+  .info-dialog .link-modes button svg { display: none }
+  .info-dialog .stack { gap: 11px }
+  .header-tools { gap: 5px }
+  .header-tools .btn { padding-inline: 8px; min-width: 84px; font-size: 12px }
+  .header-tools .input-icon { padding-left: 6px; gap: 4px }
+  .header-tools .input-icon input { font-size: 12px }
+  .header-list th, .header-list td:first-of-type { padding: 8px; font-size: 12px }
+  .header-list td:last-of-type { width: 31px; padding: 0 }
+  .info-dialog .modal-foot { padding-inline: 12px }
+}

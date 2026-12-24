@@ -65,7 +65,7 @@ export const schemas: { [K in Method]: z.ZodType<Actions[K][0]> } = {
   ]),
   list: place.extend({
     cursor: z.string().max(32768).optional(), limit: z.number().int().min(1).max(1000).optional(),
-    search: plain.optional(), recursive: z.boolean().optional()
+    search: plain.optional(), recursive: z.boolean().optional(), foldersFirst: z.boolean().optional()
   }),
   mkdir: item, head: item, preview: item, write: item.extend({ text: z.string().max(1048576), etag: plain.optional() }),
   address: item.extend({ origin: origin.optional() }),

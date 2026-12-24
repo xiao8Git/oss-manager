@@ -1,4 +1,5 @@
 import OSS from 'ali-oss'
+import { objectHeaders } from './headers'
 import { aclOptions, type AclChange, type AclData, type AclTarget } from '../../shared/acl'
 import type { Readable } from 'node:stream'
 import { type AccessDomain, type Bucket, folder, type Page } from '../../shared/model'
@@ -68,7 +69,7 @@ export class AliyunStore extends CloudStore implements Store {
     return {
       key, folder: key.endsWith('/'), size: Number(h['content-length'] || 0), modified: isoDate(h['last-modified']),
       etag: cleanEtag(h.etag), contentType: h['content-type'] || 'application/octet-stream',
-      storageClass: h['x-oss-storage-class'] || 'Standard', metadata: result.meta as Record<string, string>
+      storageClass: h['x-oss-storage-class'] || 'Standard', ...objectHeaders(h, result.meta as Record<string, string>)
     }
   }
   async read(bucket: string, key: string, end?: number) {

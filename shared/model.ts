@@ -56,7 +56,9 @@ export interface ObjectItem {
 }
 export interface Details extends ObjectItem {
   contentType: string
+  headers?: Record<string, string>
   metadata?: Record<string, string>
+  metadataPrefix?: string
 }
 export interface Page {
   objects: ObjectItem[]
@@ -67,6 +69,7 @@ export type Listing = Place & {
   cursor?: string
   limit?: number
   recursive?: boolean
+  foldersFirst?: boolean
 }
 export type Picked = LocationRef & { keys: string[] }
 export type Relocation = Picked & { dest: Place; fromPrefix: string; move: boolean; rename?: string; taskId?: string }

@@ -11,7 +11,7 @@ import type { Batch } from './transfers'
 import { validateBucketName, validateKey } from './validation'
 import { preview } from './preview'
 import { objectAddress } from '../shared/domains'
-import { searchByName } from './search'
+import { listPage } from './listing'
 
 const maxObjects = 10000
 const sum = (items: ObjectItem[]) => items.reduce((v, o) => v + o.size, 0)
@@ -57,19 +57,10 @@ export class Objects {
     await store.deleteBucket(ref.bucket)
   }
   async list(input: Listing, signal?: AbortSignal): Promise<Page> {
-    const { bucket, prefix, recursive = false, cursor, limit = pageSize, search = '' } = input
+    const { prefix, limit = pageSize, search = '' } = input
     const store = this.profiles.access(input, prefix)
     if (search) validateKey(prefix + search)
-    if (recursive && search && !search.includes('/')) return searchByName(store, input, limit, signal)
-    const result = await store.list(bucket, { prefix: prefix + search, excludeKey: prefix, cursor, limit, recursive, signal })
-    if (result.next && cursor === result.next) throw new UserError('服务端返回了重复的分页标记。')
-    const seen = new Set<string>()
-    const objects = result.objects.filter(o => {
-      if (!o.key || !o.key.startsWith(prefix) || o.key === prefix || seen.has(o.key)) return false
-      seen.add(o.key)
-      return true
-    })
-    return { objects, next: result.next }
+    return listPage(store, input, limit, signal)
   }
   async writeLocked<T>(ref: ItemRef, overwrite: boolean, writer: (store: Store) => Promise<T>) {
     const store = this.profiles.writable(ref, ref.key)

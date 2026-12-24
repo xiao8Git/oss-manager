@@ -26,7 +26,7 @@ export function useFolders({ profileId, bucket, prefix }: Place, version = 0, li
     let cursor = base.next
     try {
       for (let i = 0; i < 3; i++) {
-        const result = await call('list', { profileId, bucket, prefix, limit, cursor }, ctl.signal)
+        const result = await call('list', { profileId, bucket, prefix, limit, cursor, foldersFirst: false }, ctl.signal)
         if (ctl.signal.aborted) return
         for (const item of result.objects) {
           if (item.folder && item.key.endsWith('/') && item.key !== prefix && parentOf(item.key) === prefix) keys.add(item.key)

@@ -48,6 +48,7 @@ function serveUI(root: string, pathname: string, res: ServerResponse) {
 }
 
 export async function listen(options: HttpOptions) {
+  if (options.updates && !options.secret) throw new UserError('桌面更新需要经过验证的本机会话。')
   const app = await createApp(options)
   let dev: Middleware | undefined
   let port = options.port
@@ -80,6 +81,8 @@ export async function listen(options: HttpOptions) {
           return send(res, 403, { error: '请求来源无效。' })
         }
         const method = pathname.slice(5)
+        if (method !== 'updates' && options.updates?.snapshot().phase === 'installing')
+          throw new UserError('即将重启应用以完成更新，请稍后再试。')
         if (method === 'upload') {
           const header = req.headers['x-clouddock-upload']
           if (typeof header !== 'string') throw new UserError('缺少上传信息。')

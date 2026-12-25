@@ -12,6 +12,8 @@ import { Help, Preferences } from './components/preferences'
 import { TransferPage } from './components/transfer-view'
 import { useTransfers } from './transfers'
 import { Browser } from './components/Browser'
+import { UpdateBadge, UpdateDialog, useUpdates } from './components/updates'
+import { isNewer, stableVersion } from '../shared/updates'
 
 const home: Place = { profileId: localId, bucket: 'design-assets', prefix: '' }
 const firstFavorites = [{ ...home, prefix: '品牌资源/' }, { ...home, prefix: '网站素材/' }]
@@ -62,7 +64,14 @@ function Workspace({ initial }: { initial: Startup }) {
     }
   })
 
+  const updates = useUpdates(initial, settings, queue.active)
   useEffect(() => {
+    const current = initial.updates.current
+    if (initial.desktop && stableVersion.test(current)) {
+      if (settings.lastVersion && isNewer(current, settings.lastVersion)) notify('已更新到 CloudDock v' + current)
+      setSettings(prev => ({ ...prev, lastVersion: current,
+        skippedVersion: prev.skippedVersion && isNewer(prev.skippedVersion, current) ? prev.skippedVersion : undefined }))
+    }
     if (initial.warnings.length) notify(initial.warnings[0], 'error')
     setFavorites(f => f.filter(p => initial.profiles.some(prof => prof.id === p.profileId)))
   }, [])
@@ -74,10 +83,11 @@ function Workspace({ initial }: { initial: Startup }) {
       const action = (event as CustomEvent).detail
       if (action === 'settings' || action === 'help') setPrefDialog(action)
       if (action === 'connection') setConnection({})
+      if (action === 'updates') void updates.check()
     }
     window.addEventListener('clouddock:menu', fromMenu)
     return () => window.removeEventListener('clouddock:menu', fromMenu)
-  }, [])
+  }, [updates.check])
   useEffect(() => {
     const query = window.matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
@@ -149,6 +159,7 @@ function Workspace({ initial }: { initial: Startup }) {
       </button>)}</nav>
       <div className="spacer"/>
       <div className="app-tools">
+        <UpdateBadge updates={updates}/>
         {tab !== 'connections' && <Btn icon={Plus} className="connect-btn" aria-label="新建连接" onClick={() => setConnection({})}><span>新建连接</span></Btn>}
         <span className="divider"/>
         <IconButton icon={CircleHelp} label="使用帮助" size={19} onClick={() => setPrefDialog('help')}/>
@@ -166,7 +177,9 @@ function Workspace({ initial }: { initial: Startup }) {
     </div>
     {tab === 'connections' && <Connections profiles={profiles} current={profile} open={open} edit={setConnection} forget={setForget}/>}
     {tab === 'transfers' && <TransferPage queue={queue} browse={p => p ? go(p) : setTab('objects')}/>}
-    {prefDialog === 'settings' && <Preferences {...{ settings, update, close }} desktop={initial.desktop}/>}
+    {prefDialog === 'settings' && <Preferences {...{ settings, update, close }} desktop={initial.desktop}
+      updates={updates.state} check={() => { close(); void updates.check() }}/>}
+    <UpdateDialog updates={updates} skip={skippedVersion => update({ skippedVersion })}/>
     {prefDialog === 'help' && <Help close={close}/>}
     {connection && <ConnectionDialog value={connection} canRemember={initial.canRemember} saved={saved} close={() => setConnection(undefined)}/>}
     {forget && <ForgetDialog profile={forget} removed={removed} close={() => setForget(undefined)}/>}

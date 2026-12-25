@@ -9,6 +9,7 @@ import { schemas, validate } from './validation'
 import { UserError } from './store'
 import { Acls } from './acls'
 import { Policies } from './policies'
+import { Updates } from './updates'
 
 export type AppOptions = {
   root: string
@@ -17,6 +18,7 @@ export type AppOptions = {
   choose?: ChooseDestination
   setDark?: (dark: boolean) => void
   onObjectLink?: (url: string) => void
+  updates?: Updates
 }
 type Handlers = { [K in Method]: (input: Args<K>, signal?: AbortSignal) => Promise<Result<K>> | Result<K> }
 export async function createApp(opts: AppOptions) {
@@ -26,6 +28,7 @@ export async function createApp(opts: AppOptions) {
   const acls = new Acls(profiles)
   const policies = new Policies(profiles)
   const transfers = new Transfers(profiles, objects, opts.choose)
+  const updates = opts.updates || new Updates()
   const uiFile = join(opts.root, 'preferences.json')
   let preferences: Preferences | undefined
   if (opts.choose && existsSync(uiFile)) {
@@ -44,7 +47,9 @@ export async function createApp(opts: AppOptions) {
     return url
   }
   const handlers: Handlers = {
-    init: () => ({ profiles: profiles.list(), canRemember: profiles.canRemember, desktop: !!opts.choose, warnings: profiles.warnings, preferences }),
+    init: () => ({ profiles: profiles.list(), canRemember: profiles.canRemember, desktop: !!opts.choose,
+      warnings: profiles.warnings, preferences, updates: updates.snapshot() }),
+    updates: x => updates.run(x, () => transfers.busy()),
     preferences: x => {
       if (!opts.choose) return
       opts.setDark?.(x.dark)
@@ -88,7 +93,7 @@ export async function createApp(opts: AppOptions) {
   }
   return {
     invoke, transfers,
-    close() { transfers.close(); profiles.close() }
+    close() { updates.close(); transfers.close(); profiles.close() }
   }
 }
 export type Application = Awaited<ReturnType<typeof createApp>>

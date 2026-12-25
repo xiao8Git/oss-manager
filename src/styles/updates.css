@@ -1,0 +1,38 @@
+.update-settings, .update-meta, .update-notes > div, .update-progress > div {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px
+}
+.update-settings strong { color: var(--text); font-size: 14px }
+.update-settings small { display: block; margin-top: 3px; overflow-wrap: anywhere }
+.update-settings .btn { flex-shrink: 0 }
+.app-tools .btn.update-badge { height: 32px; gap: 6px; padding: 0 10px; font-size: 13px; font-weight: 550 }
+.update-product { display: flex; align-items: center; gap: 14px }
+.update-product img { border-radius: 12px; box-shadow: 0 3px 9px rgb(38 97 220 / .17) }
+.update-product strong { font-size: 17px; letter-spacing: -.3px; color: var(--text) }
+.update-versions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 4px }
+.update-versions b { background: var(--accent-soft); color: var(--blue-text); font-weight: 600; padding: 1px 8px; border-radius: 5px }
+.update-done { color: var(--green); margin-left: auto }
+.update-notes { padding: 14px 16px; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; min-width: 0 }
+.update-notes strong, .update-progress strong { font-size: 14px; font-weight: 600; color: var(--text) }
+.update-notes p {
+  margin: 8px 0 0; max-height: min(27dvh, 220px); overflow: auto; overscroll-behavior: contain; color: var(--ink);
+  font-size: 13px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text
+}
+.update-meta .btn { font-size: 13px; gap: 5px; text-decoration: none }
+.update-dialog .modal-foot .btn.link { color: var(--muted); font-size: 13px }
+.update-progress { display: grid; gap: 10px; padding: 10px 0 4px; font-variant-numeric: tabular-nums }
+.update-progress span { color: var(--blue-text); font-weight: 600 }
+.update-progress progress { width: 100%; height: 8px; appearance: none; border: none; border-radius: 6px; overflow: hidden }
+.update-progress progress::-webkit-progress-bar { background: var(--line) }
+.update-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 6px; transition: width .25s }
+@media (max-width: 1120px) {
+  .app-tools .btn.update-badge { width: 31px; padding: 0 }
+  .update-badge span { display: none }
+}
+@media (max-width: 460px) {
+  .topbar:has(.update-badge) .wordmark { display: none }
+  .topbar:has(.update-badge) nav { gap: 7px }
+  .topbar:has(.update-badge) .app-tools { margin-left: 3px }
+  .update-dialog .modal-foot { padding-inline: 12px; gap: 5px }
+  .update-dialog .modal-foot .btn { font-size: 12px; padding-inline: 9px }
+  .update-dialog .modal-foot .btn.link { padding-inline: 1px; font-size: 12px }
+}

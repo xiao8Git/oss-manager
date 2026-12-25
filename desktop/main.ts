@@ -4,6 +4,9 @@ import { join } from 'node:path'
 import { listen } from '../server/http'
 import type { Vault } from '../server/profiles'
 import { installMacMenu } from './mac-menu'
+import { updateTarget } from './installer'
+import { Updates } from '../server/updates'
+import { releasesPage, updating } from '../shared/updates'
 
 let server: Awaited<ReturnType<typeof listen>> | undefined
 let win: BrowserWindow | null
@@ -39,8 +42,21 @@ async function start() {
   const secret = randomBytes(32).toString('hex')
   const links = new Set<string>()
   const fingerprint = (href: string) => createHash('sha256').update(href).digest('hex')
+  let handedOff = false
+  const updates = new Updates({
+    openPage: () => shell.openExternal(releasesPage + '/latest'),
+    target: app.isPackaged ? updateTarget({
+      executable: process.execPath, portable: process.env.PORTABLE_EXECUTABLE_FILE,
+      resources: process.resourcesPath, userData: app.getPath('userData'),
+      dataOverride: app.commandLine.getSwitchValue('user-data-dir'),
+      onInstall() {
+        handedOff = true
+        app.quit()
+      }
+    }) : undefined
+  })
   server = await listen({
-    port: 0, secret, root: join(app.getPath('userData'), 'storage'),
+    port: 0, secret, updates, root: join(app.getPath('userData'), 'storage'),
     samples: join(__dirname, '../assets/samples'), ui: join(__dirname, 'ui'),
     vault: await credentials(),
     onObjectLink(url) {
@@ -97,6 +113,12 @@ async function start() {
   win.webContents.on('will-attach-webview', e => e.preventDefault())
   win.once('ready-to-show', () => { if (!isolated || !process.env.CLOUDDOCK_HEADLESS) win?.show() })
   win.on('close', e => {
+    if (!handedOff && updating(updates.snapshot().phase)) {
+      e.preventDefault()
+      quitting = false
+      showWindow()
+      return
+    }
     // The renderer owns the queue. Keep it alive when closing the Mac window.
     if (mac && !quitting) {
       e.preventDefault()

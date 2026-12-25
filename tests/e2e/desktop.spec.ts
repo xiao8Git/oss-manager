@@ -32,6 +32,13 @@ const test = base.extend<{ desktop: Desktop }>({
       })
       expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(packaged)
       expect(await app.evaluate(({ app }) => app.getPath('userData'))).toBe(root)
+      // Desktop tests never contact GitHub, even during a long-running session.
+      await app.evaluate(({ app }) => {
+        const fetch = globalThis.fetch
+        globalThis.fetch = (url, options) => String(url) === 'https://api.github.com/repos/xiao8Git/oss-manager/releases/latest'
+          ? Promise.resolve(Response.json({ tag_name: 'v' + app.getVersion(), draft: false, prerelease: false, assets: [] }))
+          : fetch(url, options)
+      })
       const page = await app.firstWindow()
       page.on('pageerror', err => console.error(err.message))
       await expect(page.locator('.topbar')).toBeVisible()
@@ -110,6 +117,9 @@ test('macOS · 原生菜单和最小窗口布局', async ({ desktop }) => {
   expect(await menu('settings')).toBe('Command+,')
   await expect(page.getByRole('dialog', { name: '偏好设置' })).toBeVisible()
   await page.getByText('完成', { exact: true }).click()
+  await menu('updates')
+  await expect(page.getByRole('dialog', { name: '检查更新' })).toContainText('当前没有更新的正式版')
+  await page.keyboard.press('Escape')
   expect(await menu('connection')).toBe('Command+N')
   await expect(page.getByRole('dialog', { name: '新建连接' })).toBeVisible()
   await page.keyboard.press('Escape')

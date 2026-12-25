@@ -1,5 +1,6 @@
 import type { AclRef, AclChange, AclSnapshot } from './acl'
 import type { PolicyEdit, PolicySnapshot } from './policy'
+import type { UpdateAction, UpdateState } from './updates'
 
 export const providerIds = ['aliyun', 'tencent', 'huawei', 'jdcloud', 'ctyun', 'aws', 'minio', 's3'] as const
 export type Provider = typeof providerIds[number]
@@ -88,6 +89,9 @@ export type Download = Picked & { id: string; prefix: string }
 export type Upload = ItemRef & { id: string; size: number; contentType: string; overwrite?: boolean }
 export type Preview = { type: 'text' | 'image' | 'audio' | 'video' | 'pdf'; content: string; mime: string; truncated: boolean; etag?: string }
 export type Settings = {
+  autoUpdate?: boolean
+  skippedVersion?: string
+  lastVersion?: string
   theme: 'light' | 'dark' | 'system'
   compact: boolean
   parallel: number
@@ -95,9 +99,13 @@ export type Settings = {
   view: 'grid' | 'list'
 }
 export type Preferences = { last: Place; favorites: Place[]; settings: Settings }
-export type Startup = { profiles: Profile[]; canRemember: boolean; desktop: boolean; warnings: string[]; preferences?: Preferences }
+export type Startup = {
+  profiles: Profile[]; canRemember: boolean; desktop: boolean; warnings: string[]
+  preferences?: Preferences; updates: UpdateState
+}
 export interface Actions {
   init: [undefined, Startup]
+  updates: [UpdateAction, UpdateState]
   preferences: [Preferences & { dark: boolean }, void]
   test: [ConnectionInput, { count: number }]
   save: [ConnectionInput, Profile]

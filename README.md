@@ -68,7 +68,7 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 
 ## 常用操作
 
-主分支的 1.4.0 构建支持[修改单个对象的内容类型](#修改对象内容类型)。可从 [GitHub Actions 主分支构建](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml?query=branch%3Amain) 下载测试包。上方的正式版下载仍指向 v1.1.1。
+主分支的 1.5.0 构建新增[更新提醒和一键更新](#更新提醒和一键更新)，并支持[修改单个对象的内容类型](#修改对象内容类型)。可从 [GitHub Actions 主分支构建](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml?query=branch%3Amain) 下载测试包。上方的正式版下载仍指向 v1.1.1。
 
 | 操作 | 使用方法 |
 | --- | --- |
@@ -84,6 +84,17 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 | 分享 | 在文件菜单选择“获取访问地址”或“获取签名地址”。可选择桶的自定义域名、复制链接或在浏览器打开 |
 | 权限 | 在桶操作菜单选择“桶 ACL”或“桶策略 JSON”，右键单个文件选择“对象 ACL”。ACL 可切换权限表或 JSON 视图 |
 | 存储桶 | 点击侧栏“存储桶”标题进入桶列表。未限定单桶的可写连接可以新建桶，删除空桶需输入完整桶名 |
+
+### 更新提醒和一键更新
+
+从 1.5.0 起，Windows x64 便携版和 macOS Universal 桌面版会在启动后检查一次 [GitHub 最新正式版](https://github.com/xiao8Git/oss-manager/releases/latest)，持续运行时每天再检查一次。旧版用户需要先手动安装一次带更新功能的版本。普通 Actions 构建、草稿、预发布版、同版本和更低版本都不会触发升级。
+
+- **手动检查**　打开「偏好设置 → 软件更新 → 检查更新」。Mac 也可使用应用菜单中的「检查更新」。在偏好设置中取消勾选「自动检查 GitHub 正式版更新」即可关闭后台检查。
+- **收到提醒**　可以查看版本号、更新说明和本机安装包大小。「稍后提醒」保留顶栏入口。「跳过此版本」只忽略这一个版本的自动提醒，手动检查仍能找到它。
+- **一键更新**　先完成或取消传输，保存工作并确认临时连接可重新登录。点「一键更新」后下载本平台的安装包，下载期间可取消。程序会核对 GitHub 的文件摘要和发布清单 `SHA256SUMS.txt`，检查安装包身份，通过后替换程序并重启。保留已有的本地数据、偏好和记住的连接，不会修改云端文件。
+- **无法自动安装时**　请从弹窗中的「查看发布页」手动下载。Windows 保留原 EXE 路径，文件名可能仍含旧版本号，请以偏好设置中的版本为准。Mac 请把应用拖到可写的「应用程序」目录后再运行。从 DMG 直接启动、程序目录只读或平台校验失败时无法原位更新。浏览器版和源码开发模式只提供手动检查和发布页入口。
+
+[查看软件更新设置](docs/updates.png) · [了解更新请求与本地缓存](docs/privacy.md#对外通信)
 
 ### 大目录与递归搜索
 
@@ -228,11 +239,11 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 
 ### 发布新版本
 
-先在 `package.json` 和 `package-lock.json` 中同步版本号，将改动提交并推送到 `main`。确认要发布的提交后，推送相同版本的标签。例如，版本号为 `1.4.0` 时可以执行以下命令。
+先在 `package.json` 和 `package-lock.json` 中同步版本号，将改动提交并推送到 `main`。确认要发布的提交后，推送相同版本的标签。例如，版本号为 `1.5.0` 时可以执行以下命令。
 
 ```sh
-git tag -a v1.4.0 -m "本次更新说明"
-git push origin v1.4.0
+git tag -a v1.5.0 -m "本次更新说明"
+git push origin v1.5.0
 ```
 
 两个平台的构建和测试都成功后，[发布工作流](.github/workflows/release.yml) 会核对标签、提交和文件哈希，上传 DMG、EXE、一份源码 ZIP 和统一的 `SHA256SUMS.txt`。带注释的标签使用标签说明作为发布说明，轻量标签使用 GitHub 自动生成的说明。带预发布后缀的标签（如 `v1.2.0-rc.1`）会标记为预发布。已有的 Release 不会被覆盖。
@@ -242,6 +253,10 @@ git push origin v1.4.0
 ### Windows 签名
 
 按 [SignPath 配置指南](docs/windows-signing.md) 完成申请后，可在 **Build CloudDock** 的 `main` 分支勾选 `verify_windows`，从源码重新构建并试签，不发布版本。启用 `SIGNPATH_ENABLED=true` 后，推送版本标签会自动请求签名。维护者在 SignPath 人工批准后，工作流验证 EXE、更新校验值并继续 Mac 签名和发布。签名或验签失败会停止发布。
+
+### 更新包约定
+
+自动更新读取[最新正式版接口](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)，使用 `v主版本.次版本.修订号` 格式的标签。请保留现有发布流程生成的 `CloudDock-<版本>-win-x64.exe`、`CloudDock-<版本>-mac-universal.dmg` 和 `SHA256SUMS.txt`，并在发布说明中描述变化。校验清单必须对应最终签名后的文件。缺失文件、[GitHub SHA-256 摘要](https://docs.github.com/en/rest/releases/assets#get-a-release-asset)或校验清单时只显示发布页入口。
 
 ### Mac 签名和 Apple 公证
 
@@ -297,6 +312,7 @@ npm run package
 ### 测试环境
 
 - 项目通过 `.npmrc` 跳过只作为 peer 引入的依赖，避免安装便携版用不到的 Squirrel 工具链。部分 npm 版本执行 `npm ls --all` 时会将 `electron-builder-squirrel-windows` 列为缺失。Windows 打包目标是 portable，构建和运行均不使用 Squirrel。
+- 在 Windows 上运行测试和打包需要系统 .NET Framework 4.x 的 64 位 `csc.exe`，用于编译 `desktop/InstallWindows.cs`。启动器退出后，更新程序使用 [File.Replace](https://learn.microsoft.com/en-us/dotnet/api/system.io.file.replace) 保留原版备份并完成替换。Mac 使用系统磁盘映像、代码签名工具和 `desktop/install-macos.sh`。平台安装测试使用临时程序和隔离目录。
 - 浏览器测试默认查找 macOS 或 Windows 常规安装路径的 Chrome。找不到时，可运行 `npx playwright install chromium` 安装测试浏览器。
 - 将 [MinIO 服务端](https://github.com/minio/minio/blob/master/README.md) 可执行文件放到 macOS 的 `.tools/minio` 或 Windows 的 `.tools/minio.exe`，也可以设置 `MINIO_EXE`。测试会用随机凭证和临时数据目录启动独立进程。未提供时只跳过依赖 MinIO 的用例。源码包和客户端都不包含 MinIO 服务端。
 - 打包后，在 macOS 执行 `CLOUDDOCK_PACKAGED=1 npm run test:e2e` 测试通用版应用。Windows PowerShell 中先执行 `$env:CLOUDDOCK_PACKAGED='1'`，再运行 `npm run test:e2e` 测试 `release/win-unpacked/CloudDock.exe`，完成后运行 `Remove-Item Env:CLOUDDOCK_PACKAGED`。桌面测试使用独立数据目录，Mac 自动化测试使用 Chromium 模拟钥匙串。

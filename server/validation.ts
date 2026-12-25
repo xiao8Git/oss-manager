@@ -3,6 +3,7 @@ import { providerIds, type Actions, type Method, type Upload } from '../shared/m
 import { UserError } from './store'
 import { aclModes, permissions } from '../shared/acl'
 import { validContentType } from '../shared/content-type'
+import { stableVersion } from '../shared/updates'
 
 const plain = z.string().max(1024).refine(v => !/[\x00-\x1f\x7f]/.test(v))
 const id = z.string().regex(/^(?:local|[\da-f-]{36})$/i)
@@ -47,9 +48,15 @@ const domainFields = {
 export const savedDomains = z.array(z.object({ bucket, ...domainFields }))
 export const schemas: { [K in Method]: z.ZodType<Actions[K][0]> } = {
   init: z.undefined(),
+  updates: z.union([
+    z.object({ action: z.enum(['check', 'status', 'cancel', 'open']) }).strict(),
+    z.object({ action: z.literal('install'), version: z.string().regex(stableVersion), confirmed: z.literal(true) }).strict()
+  ]),
   preferences: z.object({
     dark: z.boolean(), last: place.extend({ bucket: z.union([bucket, z.literal('')]) }), favorites: z.array(place).max(2000),
     settings: z.object({
+      autoUpdate: z.boolean().optional(), skippedVersion: z.string().regex(stableVersion).optional(),
+      lastVersion: z.string().regex(stableVersion).optional(),
       theme: z.enum(['light', 'dark', 'system']), compact: z.boolean(), parallel: z.number().int().min(1).max(5),
       page: z.number().int().min(1).max(1000), view: z.enum(['grid', 'list'])
     })
@@ -88,6 +95,7 @@ export function validate<T>(schema: z.ZodType<T>, raw: unknown): T {
   const r = schema.safeParse(raw)
   if (r.success) return r.data
   const name = String(r.error.issues[0].path[0] || '')
+  if (schema === schemas.updates) throw new UserError('更新请求无效，请重新检查版本。')
   if (schema === schemas.setContentType) {
     if (name === 'contentType') throw new UserError('请输入有效的内容类型，例如 application/json。')
     if (name === 'confirmed') throw new UserError('请确认修改内容类型。')

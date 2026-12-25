@@ -1,7 +1,7 @@
 {
   "name": "oss-manager",
   "productName": "CloudDock",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "license": "MIT",
   "description": "CloudDock · 多云对象存储管理器",
@@ -34,11 +34,13 @@
     "asar": true,
     "npmRebuild": false,
     "win": {
+      "extraResources": [{ "from": "dist/CloudDock.Update.exe", "to": "CloudDock.Update.exe" }],
       "icon": "assets/icon.ico",
       "target": ["portable"],
       "artifactName": "CloudDock-${version}-win-${arch}.${ext}"
     },
     "mac": {
+      "extraResources": [{ "from": "desktop/install-macos.sh", "to": "install-macos.sh" }],
       "icon": "dist/icon-mac.png",
       "category": "public.app-category.utilities",
       "target": ["dmg"],

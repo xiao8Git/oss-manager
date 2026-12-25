@@ -10,7 +10,7 @@ const base = meta.productName + '-' + meta.version
 const files = ['.gitattributes', '.gitignore', '.github/workflows/build.yml', '.github/workflows/release.yml',
   'LICENSE', 'README.md', 'package.json', 'package-lock.json', 'index.html',
   'tsconfig.json', 'vite.config.mts', 'playwright.config.ts']
-const extensions = new Set(['.ts', '.tsx', '.mts', '.mjs', '.sh', '.ps1', '.css', '.svg', '.ico', '.png', '.jpg', '.md'])
+const extensions = new Set(['.ts', '.tsx', '.mts', '.mjs', '.sh', '.ps1', '.cs', '.css', '.svg', '.ico', '.png', '.jpg', '.md'])
 async function collect(dir) {
   const entries = await readdir(dir, { withFileTypes: true })
   for (const entry of entries) {

@@ -1,11 +1,12 @@
-import { HardDrive, Keyboard, LockKeyhole, Moon, Sun, Monitor, Settings2, ShieldCheck } from 'lucide-react'
+import { CircleArrowUp, HardDrive, Keyboard, LockKeyhole, Moon, Sun, Monitor, Settings2, ShieldCheck } from 'lucide-react'
 import type { Settings } from '../state'
 import { mac, pathShortcut } from '../platform'
 import { Btn, CheckBox, Field, Modal, Notice } from './ui'
-import { version } from '../../package.json'
+import type { UpdateState } from '../../shared/updates'
 
-export function Preferences({ settings, update, close, desktop }: {
+export function Preferences({ settings, update, close, desktop, updates, check }: {
   settings: Settings; update: (value: Partial<Settings>) => void; close: () => void; desktop: boolean
+  updates: UpdateState; check: () => void
 }) {
   return <Modal title="偏好设置" onClose={close} width={500} footer={<Btn tone="primary" onClick={close}>完成</Btn>}>
     <div className="stack settings">
@@ -22,9 +23,18 @@ export function Preferences({ settings, update, close, desktop }: {
           {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} 个</option>)}</select>
         </Field>
       </div>
+      <h3><CircleArrowUp size={17}/>软件更新</h3>
+      <div className="update-settings">
+        <div><strong>CloudDock v{updates.current}</strong>
+          <small>{updates.platform === 'win' ? 'Windows x64 便携版' : updates.platform === 'mac' ? 'macOS Universal' :
+            desktop ? '桌面版' : '浏览器版'}{settings.skippedVersion && ' · 已跳过 v' + settings.skippedVersion}</small>
+        </div>
+        <Btn onClick={check}>检查更新</Btn>
+      </div>
+      {updates.platform && <CheckBox checked={settings.autoUpdate !== false}
+        onChange={e => update({ autoUpdate: e.target.checked })}>自动检查 GitHub 正式版更新</CheckBox>}
       <h3><LockKeyhole size={17}/>数据与隐私</h3>
       <p className="muted">本地工作区的所有文件仅保存在当前用户的设备上。{desktop ? '记住密钥时使用系统提供的加密服务。' : '浏览器模式仅在本机服务运行期间保留访问密钥。'}</p>
-      <small>CloudDock v{version} · {desktop ? '桌面版' : '浏览器版'}</small>
     </div>
   </Modal>
 }

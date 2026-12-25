@@ -1,7 +1,7 @@
 import { app, Menu, type BrowserWindow } from 'electron'
 
 export function installMacMenu(showWindow: () => BrowserWindow | undefined) {
-  const open = (dialog: 'settings' | 'connection' | 'help') => () => {
+  const open = (dialog: 'settings' | 'connection' | 'help' | 'updates') => () => {
     showWindow()?.webContents.send('clouddock:menu', dialog)
   }
 
@@ -9,6 +9,7 @@ export function installMacMenu(showWindow: () => BrowserWindow | undefined) {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: app.name, submenu: [
       { role: 'about', label: '关于 ' + app.name },
+      { id: 'updates', label: '检查更新…', click: open('updates') },
       { type: 'separator' },
       { id: 'settings', label: '偏好设置…', accelerator: 'Command+,', click: open('settings') },
       { type: 'separator' },

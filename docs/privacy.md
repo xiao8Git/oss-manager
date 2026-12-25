@@ -20,10 +20,13 @@ CloudDock 无需注册，项目不运营遥测、广告或账号服务器。本�
 
 ## 对外通信
 
+- 从 1.5.0 起，Windows 便携版和 Mac 桌面版默认在启动后和持续运行每 24 小时向 GitHub 查询最新正式版。可在「偏好设置 → 软件更新」关闭自动检查。浏览器版和源码开发模式仅在手动检查时查询。检查和下载不会发送存储连接、密钥、桶名、文件名或对象数据。GitHub 可看到网络地址和客户端请求头。
+- 点「一键更新」后才会下载校验清单和安装包。程序在应用所在目录建立临时更新目录，完成后清理。Windows 还在用户数据目录（通常为 `%APPDATA%\CloudDock`）保留用于替换便携版的 `CloudDock.Update.exe`。卸载时可一并删除。若更新中断，请先确认当前程序可以启动，再处理残留更新目录中的旧版备份。
+
 - 测试连接、浏览、传输和权限管理会向所选服务发送请求。服务端可能记录 IP 地址、访问密钥 ID、请求签名、临时令牌、资源名称、操作时间等。请核对自定义 Endpoint 和域名，优先使用 HTTPS。
 - 访问权限、对象数据和日志由服务商或自建服务运营方按其政策和你的配置处理。参阅[阿里云](https://terms.aliyun.com/legal-agreement/terms/suit_bu1_ali_cloud/suit_bu1_ali_cloud201902141711_54837.html)、[腾讯云](https://cloud.tencent.com/document/product/301/11470)、[华为云](https://www.huaweicloud.com/declaration/sa_prp.html)、[天翼云](https://www.ctyun.cn/portal/protocol/10139040)和 [AWS](https://aws.amazon.com/privacy/) 的隐私声明。使用京东云、MinIO 或其他 S3 兼容服务时，请查阅所选服务或部署方提供的隐私条款。
 - 打开分享链接会让浏览器访问链接中的域名。签名链接在失效前可能允许持有者读取对象。不要在公共问题、日志或截图中公开密钥、令牌、私有路径或签名链接。
-- 下载应用时适用 [GitHub 隐私声明](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)。操作系统或浏览器可能按自身设置联网验证签名、证书和下载信誉。SignPath 和 Apple 的签名或公证流程只在发布环节处理构建产物。
+- 检查和下载更新时适用 [GitHub 隐私声明](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)。操作系统或浏览器可能按自身设置联网验证签名、证书和下载信誉。SignPath 和 Apple 的签名或公证流程只在发布环节处理构建产物。
 
 ## 退出、卸载与清理
 

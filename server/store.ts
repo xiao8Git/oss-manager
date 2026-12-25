@@ -24,6 +24,7 @@ export interface Store {
   deleteBucket(name: string): Promise<void>
   list(bucket: string, query: Query): Promise<Page>
   head(bucket: string, key: string): Promise<Details>
+  setContentType(bucket: string, file: Details, contentType: string, acl?: AclData): Promise<void>
   read(bucket: string, key: string, end?: number): Promise<Readable>
   put(bucket: string, key: string, body: Readable, options: StreamOptions): Promise<void>
   copy(bucket: string, from: string, to: string): Promise<void>

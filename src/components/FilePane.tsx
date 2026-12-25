@@ -3,7 +3,7 @@ import {
   ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpDown, ArrowUpFromLine,
   ChevronDown, ChevronLeft, ChevronRight, CircleAlert, ClipboardCopy, Copy, Ellipsis, Eye, FileSearch,
   FolderInput, FolderOpen, FolderPlus, Folders, Grid2x2, Info, Link2, List, ListFilter,
-  Globe, MapPin, PencilLine, RefreshCw, Search, ShieldCheck, Star, TableProperties, Trash2, UploadCloud, X
+  FileType, Globe, MapPin, PencilLine, RefreshCw, Search, ShieldCheck, Star, TableProperties, Trash2, UploadCloud, X
 } from 'lucide-react'
 import { formatSize, formatTime, leaf, parentOf, type ObjectItem } from '../../shared/model'
 import { call, copyText, message } from '../api'
@@ -158,6 +158,7 @@ export function FilePane(pane: PaneProps) {
       { label: '对象 ACL', icon: ShieldCheck, action: () => show('acl', values) }
     )
     if (single && !x.folder) list.push({ label: 'HTTP 头与元数据', icon: TableProperties, action: () => show('headers', values) })
+    if (single && !x.folder && !readOnly) list.push({ label: '修改内容类型', icon: FileType, action: () => show('contentType', values) })
     if (single) list.push({ label: '复制对象路径', icon: ClipboardCopy, action: () => copyKey(x) })
     if (single && x.folder) {
       const f = { ...place, prefix: x.key }
@@ -351,6 +352,9 @@ export function FilePane(pane: PaneProps) {
       </div>
     </div>
     {action && <ObjectDialog {...action} {...{ place, profiles, profile, bucket, notify, changed, download }}
+      updated={({ key, size, modified, etag, storageClass }) => listing.updateData(page => ({
+        ...page, objects: page.objects.map(x => x.key === key ? { ...x, size, modified, etag, storageClass } : x)
+      }))}
       manageDomains={pane.manageDomains} close={() => setAction(undefined)}/>}
     {files && <UploadDialog initial={files} place={place} profile={profile} close={() => setFiles(undefined)}
       submit={(list, overwrite) => { queue.addUploads(place, list, overwrite); setFiles(undefined) }}/>}

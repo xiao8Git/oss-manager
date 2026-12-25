@@ -25,6 +25,11 @@ export function objectHeaders(raw: IncomingHttpHeaders, fallback?: Record<string
     const key = name.toLowerCase()
     const text = Array.isArray(value) ? value.join(', ') : String(value)
     const vendor = /^x-(?:amz|oss|cos|obs|oos|jdcloud)-/.exec(key)?.[0]
+    if (key === 'x-ctyun-data-location') {
+      fields.set(key, text)
+      extra.push(key)
+      continue
+    }
     if (!vendor) {
       fields.set(key, text)
       continue

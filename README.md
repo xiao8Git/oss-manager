@@ -68,7 +68,7 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 
 ## 常用操作
 
-主分支的 1.3.0 构建新增跨页目录优先和对象头信息查看。可从 [GitHub Actions 主分支构建](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml?query=branch%3Amain) 下载测试包。上方的正式版下载仍指向 v1.1.1。
+主分支的 1.4.0 构建支持[修改单个对象的内容类型](#修改对象内容类型)。可从 [GitHub Actions 主分支构建](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml?query=branch%3Amain) 下载测试包。上方的正式版下载仍指向 v1.1.1。
 
 | 操作 | 使用方法 |
 | --- | --- |
@@ -80,6 +80,7 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 | 传输任务 | 查看进度和速度，取消任务或重试失败项。偏好设置可调节同时执行的任务数，范围为 1 至 5 |
 | 对象管理 | 右键或打开行尾菜单，查看详情、复制路径、复制到、移动到、重命名或删除。目录操作包含所有子对象 |
 | 对象属性 | 右键单个文件，选择[“HTTP 头与元数据”](#对象头信息与元数据)。可筛选、复制和刷新，只读连接也能查看 |
+| 内容类型 | 右键单个文件，选择[“修改内容类型”](#修改对象内容类型)，也可从对象详情进入 |
 | 分享 | 在文件菜单选择“获取访问地址”或“获取签名地址”。可选择桶的自定义域名、复制链接或在浏览器打开 |
 | 权限 | 在桶操作菜单选择“桶 ACL”或“桶策略 JSON”，右键单个文件选择“对象 ACL”。ACL 可切换权限表或 JSON 视图 |
 | 存储桶 | 点击侧栏“存储桶”标题进入桶列表。未限定单桶的可写连接可以新建桶，删除空桶需输入完整桶名 |
@@ -103,6 +104,20 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 云端查询使用 [HEAD](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html) 或对应 SDK 的元数据接口，不下载对象内容，不写入对象、元数据或 ACL。列举目录时不会为每个文件单独查询属性。本地示例显示本机保存的对象属性。
 
 [查看对象头信息示例](docs/object-headers.png)
+
+### 修改对象内容类型
+
+1. 在可写连接中右键单个文件，选择“修改内容类型”。“对象详情”的“基本信息”和“HTTP 头与元数据”也提供这个入口。
+2. 核对对象路径和当前 `Content-Type`。可以使用扩展名推荐值、选择常用类型或手动填写，例如 `application/pdf`、`image/webp` 或 `text/plain; charset=utf-8`。推荐值仅根据文件名生成。对于 HTML、SVG 和脚本，请先确认文件来源可信。
+3. 点击“保存内容类型”。保存前会重新读取属性，连接、对象版本或元数据已变化时需要刷新后再确认。保存后会回读核对结果。若看到警告，先核对最新属性和权限，再决定是否需要重试。
+
+![选择或填写内容类型](docs/content-type.png)
+
+修改不下载或重新上传文件正文，也不改变文件名。只读连接、文件夹和多选操作不提供此功能。
+
+- [华为云 OBS](https://support.huaweicloud.com/api-obs/obs_04_0091.html) 使用元数据更新接口，并携带原自定义字段。本地工作区只更新对象记录。
+- [阿里云 OSS](https://help.aliyun.com/zh/oss/developer-reference/copyobject)、[腾讯云 COS](https://cloud.tencent.com/document/product/436/10881)、[AWS S3](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CopyObject.html)、[天翼云 OOS](https://www.ctyun.cn/document/10026693/10027358)、京东云、MinIO 和其他 S3 兼容连接通过服务端同名复制更新。请求保留已读取的自定义元数据、缓存、内容编码、下载文件名和存储类型等属性。修改时间、ETag 或版本号可能改变，也可能产生复制和版本存储费用。
+- 账号需要读取属性和写入对象的权限。使用复制接口时，除 MinIO 外还会读取原对象 ACL，并在同一次复制中保留原授权，可能需要额外的 ACL 权限。遇到无法保留的 ACL、加密设置、合规锁、缺失元数据或超过单次复制上限的对象时会停止。单次复制通常限制为 5 GiB，OSS 在同一桶内保留存储类型和加密方式时允许更大的对象。
 
 ### 文件浏览快捷键
 
@@ -213,11 +228,11 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 
 ### 发布新版本
 
-先在 `package.json` 和 `package-lock.json` 中同步版本号，将改动提交并推送到 `main`。确认要发布的提交后，推送相同版本的标签。例如，版本号为 `1.3.0` 时可以执行以下命令。
+先在 `package.json` 和 `package-lock.json` 中同步版本号，将改动提交并推送到 `main`。确认要发布的提交后，推送相同版本的标签。例如，版本号为 `1.4.0` 时可以执行以下命令。
 
 ```sh
-git tag -a v1.3.0 -m "本次更新说明"
-git push origin v1.3.0
+git tag -a v1.4.0 -m "本次更新说明"
+git push origin v1.4.0
 ```
 
 两个平台的构建和测试都成功后，[发布工作流](.github/workflows/release.yml) 会核对标签、提交和文件哈希，上传 DMG、EXE、一份源码 ZIP 和统一的 `SHA256SUMS.txt`。带注释的标签使用标签说明作为发布说明，轻量标签使用 GitHub 自动生成的说明。带预发布后缀的标签（如 `v1.2.0-rc.1`）会标记为预发布。已有的 Release 不会被覆盖。

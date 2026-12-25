@@ -33,6 +33,7 @@ test('对象详情 · 只用 HEAD 查看、筛选、复制和刷新 HTTP 头与�
     }))
     const clipboard = () => p.locator('body').getAttribute('data-copied')
     await item(p, testObject).click({ button: 'right' })
+    await expect(menu(p, '修改内容类型')).toHaveCount(0)
     await menu(p, 'HTTP 头与元数据').click()
     const d = dialog(p)
     await expect(d.getByRole('table', { name: 'HTTP 响应头' })).toContainText('Content-Length')
@@ -87,6 +88,88 @@ test('对象详情 · 只用 HEAD 查看、筛选、复制和刷新 HTTP 头与�
     await expect(dialog(p)).toContainText('"new"')
     expect(head()).toEqual(['HEAD', 'HEAD', 'HEAD', 'HEAD'])
     expect(api.writes()).toEqual([])
+  } finally { api.close() }
+})
+
+test('内容类型 · 右键取消、推荐值、常用类型、自定义输入和保存后核对元数据', async ({ ui: p }) => {
+  const api = await aclServer()
+  try {
+    api.state.enableTypes = true
+    api.state.headers = {
+      'Content-Type': 'application/octet-stream', ETag: '"fixed"', 'Content-Length': '687246',
+      'x-amz-meta-project': 'annual-report', 'Cache-Control': 'private, max-age=3600'
+    }
+    await connect(p, api.config)
+    const input = p.getByLabel('新内容类型')
+    const save = btn(p, '保存内容类型')
+    await item(p, testObject).click({ button: 'right' })
+    await menu(p, '修改内容类型').click()
+    await expect(input).toHaveValue('application/octet-stream')
+    await expect(save).toBeDisabled()
+    await input.fill('image/*')
+    await expect(dialog(p)).toContainText('请输入完整的 MIME 类型')
+    await expect(save).toBeDisabled()
+    await input.fill('text/plain; value=' + 'x'.repeat(512))
+    await expect(dialog(p)).toContainText('最多允许 512 个字符')
+    await expect(save).toBeDisabled()
+    await p.getByLabel('选择常用类型').selectOption('text/html; charset=utf-8')
+    await expect(input).toHaveValue('text/html; charset=utf-8')
+    await expect(dialog(p)).toContainText('来源可信')
+    await btn(p, '取消').click()
+    await expect(dialog(p)).toHaveCount(0)
+    expect(api.writes()).toEqual([])
+
+    await btn(p, testObject + ' 更多操作').click()
+    await menu(p, '对象详情').click()
+    await btn(p, '修改内容类型').click()
+    await btn(p, '使用推荐值').click()
+    await expect(input).toHaveValue('application/pdf')
+    await p.setViewportSize({ width: 375, height: 700 })
+    await checkWidth(p)
+    await save.click()
+    await expect(dialog(p)).toContainText('内容类型已更新为 application/pdf')
+    await expect(dialog(p).locator('.info-type')).toContainText('application/pdf')
+    await btn(p, 'HTTP 头与元数据').click()
+    await checkWidth(p)
+    const headers = dialog(p).getByRole('table', { name: 'HTTP 响应头' })
+    await expect(headers).toContainText('application/pdf')
+    await expect(headers).toContainText('private, max-age=3600')
+    await expect(dialog(p)).toContainText('annual-report')
+    await btn(p, '修改内容类型').click()
+    await expect(input).toHaveValue('application/pdf')
+    const custom = 'application/vnd.acme+json; charset=utf-8'
+    await input.fill(custom)
+    await save.click()
+    await expect(headers).toContainText(custom)
+    expect(api.updates.map(x => x.headers['content-type'])).toEqual(['application/pdf', custom])
+    expect(api.writes().map(r => [r.method, r.body])).toEqual([['PUT', ''], ['PUT', '']])
+  } finally { api.close() }
+})
+
+test('内容类型 · 同一 ETag 下元数据变化须刷新，服务端未应用时显示真实值', async ({ ui: p }) => {
+  const api = await aclServer()
+  try {
+    api.state.enableTypes = true
+    api.state.headers = { 'Content-Type': 'application/octet-stream', ETag: '"fixed"' }
+    await connect(p, api.config)
+    await btn(p, testObject + ' 更多操作').click()
+    await menu(p, 'HTTP 头与元数据').click()
+    await btn(p, '修改内容类型').click()
+    await btn(p, '使用推荐值').click()
+    api.state.headers['Cache-Control'] = 'no-store'
+    await btn(p, '保存内容类型').click()
+    await expect(dialog(p)).toContainText('请刷新对象信息后重新确认')
+    expect(api.writes()).toEqual([])
+    await btn(p, '刷新对象信息').click()
+    await expect(dialog(p)).toContainText('no-store')
+    await btn(p, '修改内容类型').click()
+    await btn(p, '使用推荐值').click()
+    api.state.ignore = true
+    await btn(p, '保存内容类型').click()
+    await expect(dialog(p)).toContainText('与预期不一致')
+    await expect(dialog(p)).toContainText('application/octet-stream')
+    await expect(dialog(p)).not.toContainText('内容类型已更新为')
+    expect(api.writes()).toHaveLength(1)
   } finally { api.close() }
 })
 

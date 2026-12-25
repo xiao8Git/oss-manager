@@ -11,20 +11,21 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { Readable } from 'node:stream'
-import { folder, type AccessDomain, type Bucket, type Page } from '../../shared/model'
+import { folder, type AccessDomain, type Bucket, type Details, type Page } from '../../shared/model'
 import { providers } from '../../shared/providers'
 import type { AclChange, AclData, AclTarget } from '../../shared/acl'
 import { grantAcl, groupUri } from './grants'
 import { listOos, type ListBatch } from './oos-list'
 import { objectHeaders } from './headers'
+import { copyHeaders } from './content-type'
 import { CloudStore, cleanEtag, isoDate, nextMarker, UserError, InvalidListing, type Store, type Query, type Multipart } from '../store'
 
 export class S3Store extends CloudStore implements Store {
   private clients = new Map<string, S3Client>()
-  private client(bucket = '', domain?: AccessDomain) {
+  private client(bucket = '', domain?: AccessDomain, singleAttempt = false) {
     const c = this.config
     const region = this.region(bucket)
-    let sdk = domain ? undefined : this.clients.get(region)
+    let sdk = domain || singleAttempt ? undefined : this.clients.get(region)
     if (!sdk) {
       const aws = c.provider === 'aws'
       const endpoint = domain?.origin || c.endpoint || (aws ? undefined : providers[c.provider].endpoint(region))
@@ -32,12 +33,12 @@ export class S3Store extends CloudStore implements Store {
         region, endpoint, forcePathStyle: domain?.pathStyle ?? c.pathStyle,
         bucketEndpoint: !!domain && !domain.pathStyle,
         credentials: { accessKeyId: c.accessKey, secretAccessKey: c.secretKey, sessionToken: c.token || undefined },
-        maxAttempts: 2, followRegionRedirects: aws && !endpoint,
+        maxAttempts: singleAttempt ? 1 : 2, followRegionRedirects: aws && !endpoint,
         requestHandler: new NodeHttpHandler({ connectionTimeout: 6000, socketTimeout: 90000 }),
         // Older S3 gateways do not understand the optional aws-chunked checksum trailer.
         ...(!aws && { requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED' })
       })
-      if (!domain) this.clients.set(region, sdk)
+      if (!domain && !singleAttempt) this.clients.set(region, sdk)
     }
     return sdk
   }
@@ -128,6 +129,25 @@ export class S3Store extends CloudStore implements Store {
       contentType: x.ContentType || 'application/octet-stream', modified: isoDate(x.LastModified),
       storageClass: x.StorageClass || 'STANDARD', ...objectHeaders(headers, x.Metadata)
     }
+  }
+
+  async setContentType(Bucket: string, file: Details, contentType: string, acl?: AclData) {
+    const headers = copyHeaders(this.config.provider, file, contentType, acl)
+    const condition = '"' + file.etag + '"'
+    const command = new CopyObjectCommand({
+      Bucket, Key: file.key, CopySource: Bucket + '/' + file.key.split('/').map(encodeURIComponent).join('/'),
+      CopySourceIfMatch: condition, ...(this.config.provider === 'aws' && { IfMatch: condition }),
+      MetadataDirective: 'REPLACE', ContentType: contentType
+    })
+    // Add only the whitelisted HEAD fields before signing. Preserve their
+    // exact string values, including empty metadata and the raw Expires date.
+    command.middlewareStack.add(next => async args => {
+      const request = args.request as { headers: Record<string, string> }
+      for (const [name, value] of Object.entries(headers)) request.headers[name.toLowerCase()] = value
+      return next(args)
+    }, { step: 'build', name: 'preserveObjectProperties' })
+    const client = this.client(Bucket, undefined, true)
+    try { await client.send(command) } finally { client.destroy() }
   }
 
   async read(Bucket: string, Key: string, end?: number) {

@@ -11,12 +11,14 @@ import { Btn, Empty, Field, IconButton, Modal, Notice, Spinner } from './ui'
 
 import { AclDialog } from './acl'
 import { ObjectHeaders } from './object-headers'
+import { ContentTypeEditor } from './content-type-editor'
 import { useFolders } from '../folders'
 
-export type ObjectAction = 'mkdir' | 'rename' | 'remove' | 'copy' | 'move' | 'info' | 'headers' | 'preview' | 'share' | 'address' | 'acl'
+export type ObjectAction = 'mkdir' | 'rename' | 'remove' | 'copy' | 'move' | 'info' | 'headers' | 'contentType' | 'preview' | 'share' | 'address' | 'acl'
 export type ActionState = { kind: ObjectAction; items: ObjectItem[] }
 type Props = ActionState & {
   bucket: Bucket; manageDomains: () => void
+  updated: (item: ObjectItem) => void
   place: Place; profiles: Profile[]; profile: Profile; close: () => void; notify: Toast
   download: (items: ObjectItem[]) => void; changed: (text: string, partial?: boolean) => void
 }
@@ -239,8 +241,11 @@ function DestinationDialog(props: Props) {
 function InfoDialog(props: Props) {
   const { items: [item], close, profile, place } = props
   const [headers, setHeaders] = useState(!item.folder && props.kind === 'headers')
+  const [editing, setEditing] = useState<'menu' | 'details' | undefined>(
+    !item.folder && !profile.readOnly && props.kind === 'contentType' ? 'menu' : undefined)
+  const [status, setStatus] = useState<{ text: string; warning?: boolean }>()
   const [revision, setRevision] = useState(0)
-  const refresh = () => setRevision(value => value + 1)
+  const refresh = () => { setStatus(undefined); setRevision(value => value + 1) }
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const info = useRequest(async signal => {
@@ -250,9 +255,20 @@ function InfoDialog(props: Props) {
   const file = info.data?.file
   const plan = info.data?.plan
   const path = objectPath(profile, place.bucket, item.key)
+  if (editing && file && !profile.readOnly) return <ContentTypeEditor file={file} profile={profile} bucket={place.bucket}
+    cancel={() => editing === 'menu' ? close() : setEditing(undefined)}
+    refresh={() => { setEditing(undefined); refresh() }}
+    saved={(updated, warning) => {
+      props.updated(updated)
+      info.updateData(() => ({ file: updated }))
+      setEditing(undefined)
+      setStatus({ text: warning || '内容类型已更新为 ' + updated.contentType, warning: !!warning })
+    }}/>
+  const edit = !item.folder && !profile.readOnly && file && !file.contentTypeLocked &&
+    <Btn tone="link" icon={PencilLine} onClick={() => setEditing('details')}>修改内容类型</Btn>
   return <Modal title={item.folder ? '文件夹详情' : '对象详情'} width={item.folder ? 535 : 704}
     className="info-dialog" onClose={close} footer={<>
-    {headers && <span className="muted-row"><LockKeyhole size={14}/>只读</span>}
+    {headers && (edit || (file && <span className="muted-row"><LockKeyhole size={14}/>只读</span>))}
     <span className="spacer"/>
     <Btn icon={Copy} onClick={() => copyText(path).then(() => setCopied(true), e => setError(message(e)))}>{copied ? '已复制' : '复制路径'}</Btn>
     <Btn tone="primary" onClick={close}>关闭</Btn>
@@ -272,6 +288,8 @@ function InfoDialog(props: Props) {
           <button type="button" aria-pressed={headers} onClick={() => setHeaders(true)}><TableProperties size={16}/>HTTP 头与元数据</button>
         </div>
       </>}
+      {status && <Notice tone={status.warning ? 'warn' : 'success'}>{status.text}</Notice>}
+      {!profile.readOnly && file?.contentTypeLocked && <Notice tone="warn">{file.contentTypeLocked}</Notice>}
       {headers ? <ObjectHeaders file={file} local={profile.provider === 'local'} refresh={refresh}/> :
       <dl className="details">
         <dt>对象路径</dt><dd>{path}</dd>
@@ -281,7 +299,7 @@ function InfoDialog(props: Props) {
           <dt>存储类型</dt><dd>{storageName(file)}</dd>
           <dt>大小</dt><dd>{formatSize(file.size)}（{file.size.toLocaleString()} 字节）</dd>
           <dt>修改时间</dt><dd>{formatTime(file.modified)}</dd>
-          <dt>内容类型</dt><dd>{file.contentType}</dd>
+          <dt>内容类型</dt><dd className="info-type"><span>{file.headers?.['Content-Type'] ?? '未设置'}</span>{edit}</dd>
           <dt>ETag</dt><dd>{file.etag || '—'}</dd>
           <dt>自定义元数据</dt><dd><Btn tone="link" onClick={() => setHeaders(true)}>
             {Object.keys(file.metadata || {}).length} 项<ChevronRight size={15}/></Btn></dd>
@@ -437,7 +455,7 @@ export function ObjectDialog(props: Props) {
     case 'mkdir': case 'rename': return <NameDialog {...props}/>
     case 'remove': return <RemoveDialog {...props}/>
     case 'move': case 'copy': return <DestinationDialog {...props}/>
-    case 'info': case 'headers': return <InfoDialog {...props}/>
+    case 'info': case 'headers': case 'contentType': return <InfoDialog {...props}/>
     case 'preview': return <PreviewDialog {...props}/>
     case 'share': case 'address': return <ShareDialog {...props}/>
     case 'acl': return <AclDialog profile={props.profile} close={props.close}

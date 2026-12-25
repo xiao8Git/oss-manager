@@ -129,6 +129,12 @@ export class LocalStore implements Store {
       }
     }
   }
+  async setContentType(bucket: string, file: Details, contentType: string) {
+    const item = this.object(bucket, file.key)
+    if (item.etag !== file.etag || item.contentType !== file.contentType || item.modified !== file.modified)
+      throw new UserError('对象已变化，请刷新后重试。')
+    this.update(bucket, file.key, { ...item, contentType, modified: now() })
+  }
   async read(bucket: string, key: string, end?: number) {
     return createReadStream(this.blobPath(this.object(bucket, key).blob), { end })
   }

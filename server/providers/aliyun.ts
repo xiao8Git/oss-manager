@@ -1,8 +1,9 @@
 import OSS from 'ali-oss'
 import { objectHeaders } from './headers'
+import { copyHeaders } from './content-type'
 import { aclOptions, type AclChange, type AclData, type AclTarget } from '../../shared/acl'
 import type { Readable } from 'node:stream'
-import { type AccessDomain, type Bucket, folder, type Page } from '../../shared/model'
+import { type AccessDomain, type Bucket, type Details, folder, type Page } from '../../shared/model'
 import { CloudStore, cleanEtag, isoDate, nextMarker, UserError, InvalidListing, type Multipart, type Store, type Query } from '../store'
 
 type ListBucketsResponse = {
@@ -71,6 +72,23 @@ export class AliyunStore extends CloudStore implements Store {
       etag: cleanEtag(h.etag), contentType: h['content-type'] || 'application/octet-stream',
       storageClass: h['x-oss-storage-class'] || 'Standard', ...objectHeaders(h, result.meta as Record<string, string>)
     }
+  }
+  async setContentType(bucket: string, file: Details, contentType: string, acl?: AclData) {
+    // ali-oss copy() duplicates every supplied header as x-oss-copy-source-*,
+    // including all custom metadata. Use its signed request API directly.
+    const client = this.client(bucket) as OSS & {
+      request(params: Record<string, unknown>): Promise<{ data?: { ETag?: string } }>
+    }
+    const headers = {
+      ...copyHeaders('aliyun', file, contentType, acl),
+      'x-oss-copy-source': '/' + bucket + '/' + encodeURIComponent(file.key),
+      'x-oss-copy-source-if-match': '"' + file.etag + '"',
+      'x-oss-metadata-directive': 'REPLACE'
+    }
+    const result = await client.request({
+      method: 'PUT', bucket, object: file.key, headers, xmlResponse: true, successStatuses: [200]
+    })
+    if (!result.data?.ETag) throw new Error('InvalidCopyResponse')
   }
   async read(bucket: string, key: string, end?: number) {
     const r = await this.client(bucket).getStream(key, end == null ? {} : { headers: { Range: 'bytes=0-' + end } })

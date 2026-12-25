@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { providerIds, type Actions, type Method, type Upload } from '../shared/model'
 import { UserError } from './store'
 import { aclModes, permissions } from '../shared/acl'
+import { validContentType } from '../shared/content-type'
 
 const plain = z.string().max(1024).refine(v => !/[\x00-\x1f\x7f]/.test(v))
 const id = z.string().regex(/^(?:local|[\da-f-]{36})$/i)
@@ -68,6 +69,10 @@ export const schemas: { [K in Method]: z.ZodType<Actions[K][0]> } = {
     search: plain.optional(), recursive: z.boolean().optional(), foldersFirst: z.boolean().optional()
   }),
   mkdir: item, head: item, preview: item, write: item.extend({ text: z.string().max(1048576), etag: plain.optional() }),
+  setContentType: item.extend({
+    key: key.refine(value => !value.endsWith('/')), contentType: z.string().refine(validContentType),
+    revision: z.string().regex(/^[a-f0-9]{64}$/), confirmed: z.literal(true)
+  }).strict(),
   address: item.extend({ origin: origin.optional() }),
   sign: item.extend({ seconds: z.number().int().min(60).max(604800), origin: origin.optional() }),
   plan: picked, remove: picked.extend({ revision: z.string().length(64), taskId: task.optional() }),
@@ -83,6 +88,11 @@ export function validate<T>(schema: z.ZodType<T>, raw: unknown): T {
   const r = schema.safeParse(raw)
   if (r.success) return r.data
   const name = String(r.error.issues[0].path[0] || '')
+  if (schema === schemas.setContentType) {
+    if (name === 'contentType') throw new UserError('请输入有效的内容类型，例如 application/json。')
+    if (name === 'confirmed') throw new UserError('请确认修改内容类型。')
+    if (name === 'revision') throw new UserError('缺少有效的对象版本，请刷新后重试。')
+  }
   if (['key', 'keys', 'rename', 'prefix', 'fromPrefix', 'dest'].includes(name))
     throw new UserError('对象路径无效。请检查路径长度、目录分隔符和相对路径。')
   if (name === 'bucket') throw new UserError('桶名称无效，请填写纯桶名，不要包含协议或目录。')

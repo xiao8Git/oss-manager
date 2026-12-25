@@ -1,5 +1,5 @@
 import { once } from 'node:events'
-import { createServer } from 'node:http'
+import { createServer, type IncomingHttpHeaders } from 'node:http'
 import { text } from 'node:stream/consumers'
 import { draft } from '../shared/providers'
 import type { Provider } from '../shared/model'
@@ -7,8 +7,8 @@ import type { Provider } from '../shared/model'
 export const testBucket = 'acl-assets-1250000000'
 export const testObject = '年度报告 +%#.pdf'
 
-// A disposable protocol fixture. Only ACL and bucket policy endpoints accept
-// mutations. All requests are recorded so tests can assert their exact scope.
+// A disposable protocol fixture. Bodyless metadata changes must be explicitly
+// enabled by a test. All requests are recorded to assert their exact scope.
 export async function aclServer(provider: Provider = 's3') {
   const owner = provider === 'tencent' ? 'qcs::cam::uin/100000000001:uin/100000000001' : 'a'.repeat(64)
   const group = provider === 'tencent' ? 'http://cam.qcloud.com/groups/global/AllUsers' : 'http://acs.amazonaws.com/groups/global/AllUsers'
@@ -17,8 +17,10 @@ export async function aclServer(provider: Provider = 's3') {
   const config = { ...draft(provider), bucket: testBucket, accessKey: 'fixture-test-access', secretKey: 'fixture-test-secret',
     name: '测试连接', cname: provider === 'aliyun' || provider === 'tencent', pathStyle: !['tencent', 'aliyun'].includes(provider) }
   const requests: { method: string; path: string; acl: boolean; policy: boolean; body: string; preset?: string; signed: boolean }[] = []
+  const updates: { headers: IncomingHttpHeaders; metadata: boolean; version: string | null; signed: boolean }[] = []
   const state = {
     headers: {} as Record<string, string>, headStatus: 200,
+    enableTypes: false, copyStatus: 200, copyError: false, afterCopy: undefined as (() => void) | undefined,
     bucket: 'private', object: 'private', deny: 0, disabled: false, ignore: false, failVerification: false,
     policy: null as string | null, missing: provider === 'tencent' ? 'NoSuchPolicy' : 'NoSuchBucketPolicy'
   }
@@ -37,6 +39,20 @@ export async function aclServer(provider: Provider = 's3') {
     if (method === 'HEAD') {
       if (path.endsWith('.pdf')) res.writeHead(state.headStatus, state.headers)
       return res.end()
+    }
+    if (state.enableTypes && method === 'PUT' && !acl && !policy && path.endsWith(testObject)) {
+      const { authorization, ...headers } = req.headers
+      const metadata = q.has('metadata')
+      updates.push({ headers, metadata, version: q.get('versionId'), signed: !!authorization || q.has('Signature') })
+      if (body || !(metadata || Object.keys(headers).some(h => h.endsWith('-copy-source'))))
+        return res.writeHead(400).end('<Error><Code>InvalidRequest</Code></Error>')
+      if (state.copyStatus !== 200 || state.copyError) return res.writeHead(state.copyStatus)
+        .end('<Error><Code>' + (state.copyStatus === 412 ? 'PreconditionFailed' : 'InternalError') + '</Code></Error>')
+      if (!state.ignore) state.headers['Content-Type'] = headers['content-type'] || ''
+      state.afterCopy?.()
+      if (state.failVerification) state.headStatus = 403
+      if (metadata) return res.end()
+      return res.end('<CopyObjectResult><LastModified>2026-12-10T00:00:00Z</LastModified><ETag>"fixed"</ETag></CopyObjectResult>')
     }
     if (policy && !acl && !path.endsWith('.pdf')) {
       if (state.deny) return res.writeHead(state.deny).end('<Error><Code>AccessDenied</Code><Message>Policy</Message></Error>')
@@ -86,7 +102,7 @@ export async function aclServer(provider: Provider = 's3') {
   if (!address || typeof address === 'string') throw new Error('No port')
   config.endpoint = 'http://127.0.0.1:' + address.port
   return {
-    config, requests, owner, state, writes: () => requests.filter(r => !['GET', 'HEAD'].includes(r.method)),
+    config, requests, updates, owner, state, writes: () => requests.filter(r => !['GET', 'HEAD'].includes(r.method)),
     close() { server.close(); server.closeAllConnections() }
   }
 }

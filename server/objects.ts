@@ -12,6 +12,7 @@ import { validateBucketName, validateKey } from './validation'
 import { preview } from './preview'
 import { objectAddress } from '../shared/domains'
 import { listPage } from './listing'
+import { inspectObject, updateContentType } from './content-type'
 
 const maxObjects = 10000
 const sum = (items: ObjectItem[]) => items.reduce((v, o) => v + o.size, 0)
@@ -80,7 +81,10 @@ export class Objects {
       size: 0, contentType: 'application/x-directory'
     }))
   }
-  head(ref: ItemRef) { return this.profiles.access(ref, ref.key).head(ref.bucket, ref.key) }
+  head(ref: ItemRef) { return inspectObject(this.profiles, ref) }
+  setContentType(ref: Args<'setContentType'>) {
+    return this.writeLocked(ref, true, store => updateContentType(this.profiles, store, ref))
+  }
   async link(ref: Args<'address'>, seconds?: number) {
     const store = this.profiles.access(ref, ref.key)
     if (ref.key.endsWith('/')) throw new UserError('请选择单个文件获取链接。')

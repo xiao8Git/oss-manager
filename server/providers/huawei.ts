@@ -3,7 +3,7 @@ import type { IncomingMessage } from 'node:http'
 import { objectHeaders } from './headers'
 import type { AclChange, AclData, AclTarget } from '../../shared/acl'
 import { grantAcl, type NativeGrant } from './grants'
-import { folder, type AccessDomain, type Page, type Bucket } from '../../shared/model'
+import { folder, type AccessDomain, type Details, type Page, type Bucket } from '../../shared/model'
 import { providers } from '../../shared/providers'
 import { CloudStore, cleanEtag, isoDate, nextMarker, UserError, InvalidListing, type Multipart, type Query, type Store } from '../store'
 
@@ -114,6 +114,29 @@ export class HuaweiStore extends CloudStore implements Store {
       etag: cleanEtag(x.ETag), contentType: x.ContentType || 'application/octet-stream',
       storageClass: x.StorageClass || properties.headers['x-obs-storage-class'] || 'STANDARD', ...properties
     }
+  }
+  async setContentType(Bucket: string, file: Details, contentType: string) {
+    // SetObjectMetadata (PUT ?metadata) leaves other standard fields alone
+    // with REPLACE_NEW, but requires all custom metadata to be sent again.
+    // The SDK's high-level setter URL-encodes raw HEAD values a second time.
+    // Sign the exact headers with the OBS SDK and send a bodyless request.
+    const prefix = this.config.pathStyle ? 'x-amz-' : 'x-obs-'
+    const headers: Record<string, string> = {
+      'Content-Type': contentType, [prefix + 'metadata-directive']: 'REPLACE_NEW', 'If-Match': '"' + file.etag + '"'
+    }
+    for (const [key, value] of Object.entries(file.metadata || {})) headers[prefix + 'meta-' + key] = value
+    const versionId = file.headers?.['x-obs-version-id'] || file.headers?.['x-amz-version-id']
+    const { SignedUrl } = this.client(Bucket).createSignedUrlSync({
+      Method: 'PUT', Bucket, Key: file.key, SpecialParam: 'metadata', Expires: 60, Headers: headers,
+      ...(versionId && versionId !== 'null' && { QueryParams: { versionId } })
+    })
+    const url = new URL(SignedUrl)
+    const path = '/' + (this.config.pathStyle ? Bucket + '/' : '') + file.key
+    if (!url.searchParams.has('metadata') || decodeURIComponent(url.pathname) !== path)
+      throw new UserError('无法确认 OBS 元数据接口的对象路径，已停止修改。')
+    const response = await fetch(url, { method: 'PUT', headers, redirect: 'error', signal: AbortSignal.timeout(90000) })
+    await response.body?.cancel()
+    if (!response.ok) throw Object.assign(new Error('OBS'), { status: response.status })
   }
   async read(bucket: string, Key: string, end?: number) {
     const result = await this.run('getObject', bucket, {

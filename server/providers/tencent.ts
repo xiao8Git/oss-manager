@@ -1,9 +1,10 @@
 import COS from 'cos-nodejs-sdk-v5'
 import { objectHeaders } from './headers'
+import { copyHeaders } from './content-type'
 import type { AclChange, AclData, AclTarget } from '../../shared/acl'
 import { grantAcl, groupUri } from './grants'
 import type { Readable } from 'node:stream'
-import { folder, type AccessDomain, type ConnectionInput, type Page, type Bucket } from '../../shared/model'
+import { folder, type AccessDomain, type ConnectionInput, type Page, type Bucket, type Details } from '../../shared/model'
 import { CloudStore, cleanEtag, isoDate, nextMarker, UserError, InvalidListing, type Multipart, type Query, type Store } from '../store'
 
 export class TencentStore extends CloudStore implements Store {
@@ -71,6 +72,31 @@ export class TencentStore extends CloudStore implements Store {
       contentType: h['content-type'] || 'application/octet-stream', storageClass: h['x-cos-storage-class'] || 'STANDARD',
       ...objectHeaders(h)
     }
+  }
+  async setContentType(bucket: string, file: Details, contentType: string, acl?: AclData) {
+    // COS v3 retries putObjectCopy even on ambiguous 5xx responses. Use the
+    // SDK's endpoint and signer for one PUT to avoid duplicating versions.
+    const target = { ...this.base(bucket), Key: file.key }
+    const url = new URL(this.client.getObjectUrl({ ...target, Sign: false }))
+    if (decodeURIComponent(url.pathname) !== '/' + file.key || url.search)
+      throw new UserError('无法确认 COS 原位复制的对象路径，已停止修改。')
+    const headers: Record<string, string> = {
+      ...copyHeaders('tencent', file, contentType, acl),
+      'x-cos-copy-source': bucket + '.cos.' + target.Region + '.myqcloud.com/' + file.key.split('/').map(encodeURIComponent).join('/'),
+      'x-cos-copy-source-if-match': '"' + file.etag + '"',
+      'x-cos-metadata-directive': 'Replaced'
+    }
+    if (this.config.token) headers['x-cos-security-token'] = this.config.token
+    headers.Authorization = this.client.getAuth({
+      ...target, Method: 'PUT', Headers: { ...headers, Host: url.host }, Expires: 60
+    })
+    const response = await fetch(url, { method: 'PUT', headers, redirect: 'error', signal: AbortSignal.timeout(90000) })
+    if (!response.ok) {
+      await response.body?.cancel()
+      throw Object.assign(new Error('COS'), { status: response.status })
+    }
+    // Copy can return HTTP 200 with an error document in the body.
+    if (!/<CopyObjectResult[\s>]/.test(await response.text())) throw new Error('InvalidCopyResponse')
   }
   async read(bucket: string, Key: string, end?: number) {
     const stream = this.client.getObjectStream({

@@ -60,6 +60,11 @@ export interface Details extends ObjectItem {
   metadata?: Record<string, string>
   metadataPrefix?: string
 }
+export interface ObjectDetails extends Details {
+  revision: string
+  suggestedType?: string
+  contentTypeLocked?: string
+}
 export interface Page {
   objects: ObjectItem[]
   next?: string
@@ -107,7 +112,8 @@ export interface Actions {
   deleteBucket: [LocationRef, void]
   list: [Listing, Page]
   mkdir: [ItemRef, void]
-  head: [ItemRef, Details]
+  head: [ItemRef, ObjectDetails]
+  setContentType: [ItemRef & { contentType: string; revision: string; confirmed: true }, { file?: ObjectDetails; warning?: string }]
   preview: [ItemRef, Preview]
   write: [ItemRef & { text: string; etag?: string }, void]
   address: [ItemRef & { origin?: string }, string]

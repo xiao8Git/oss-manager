@@ -4,6 +4,7 @@ import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
+import { buffer } from 'node:stream/consumers'
 import { hasMinio, minio } from '../minio'
 import { S3Store } from '../../server/providers/s3'
 
@@ -145,7 +146,7 @@ test('macOS · 传输时取消退出，隐藏窗口后仍能完成下载', async
   await app.evaluate(({ app }) => app.emit('activate'))
 })
 
-test('桌面 · 加密保存、恢复偏好和域名、重启登录与浏览器访问限制', async ({ desktop }) => {
+test('桌面 · 保存连接、重启后修改内容类型、自定义域名与浏览器访问限制', async ({ desktop }) => {
   test.skip(!hasMinio)
   test.setTimeout(120000)
   const fixture = await minio()
@@ -191,6 +192,16 @@ test('桌面 · 加密保存、恢复偏好和域名、重启登录与浏览器�
     const content = Buffer.from('test')
     await direct.put(bucket, key, Readable.from(content), { size: content.length, contentType: 'text/plain' })
     await reopened.getByLabel('刷新', { exact: true }).click()
+    // Object updates use the management connection even with a custom link domain.
+    await reopened.getByRole('button', { name: key + ' 更多操作', exact: true }).click()
+    await reopened.getByRole('menuitem', { name: '修改内容类型' }).click()
+    const newType = 'text/plain; charset=utf-8'
+    await reopened.getByLabel('新内容类型').fill(newType)
+    await reopened.getByRole('button', { name: '保存内容类型' }).click()
+    await expect(reopened.getByRole('dialog')).toContainText('内容类型已更新为 ' + newType)
+    expect((await direct.head(bucket, key)).contentType).toBe(newType)
+    expect(await buffer(await direct.read(bucket, key))).toEqual(content)
+    await reopened.keyboard.press('Escape')
     await reopened.getByLabel('获取临时链接 ' + key).click()
     await expect(reopened.getByLabel('访问域名', { exact: true })).toHaveValue(alias)
     await reopened.getByRole('button', { name: '访问地址', exact: true }).click()

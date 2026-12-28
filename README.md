@@ -9,22 +9,24 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 
 ## 下载安装
 
-[CloudDock v1.1.1](https://github.com/xiao8Git/oss-manager/releases/tag/v1.1.1) 修复了天翼云 OOS 大目录分页问题，支持跨页递归搜索文件名，新增桶和对象的 ACL 权限表、JSON 编辑器及独立的桶策略编辑器。
+[CloudDock v1.5.0](https://github.com/xiao8Git/oss-manager/releases/tag/v1.5.0) 新增[更新提醒和一键更新](#更新提醒和一键更新)，支持跨页优先显示文件夹、查看对象的 HTTP 头和元数据，以及[修改单个对象的内容类型](#修改对象内容类型)。
 
-| 系统 | v1.1.1 下载 | 安装与启动 |
+| 系统 | v1.5.0 下载 | 安装与启动 |
 | --- | --- | --- |
-| macOS 13 或更高版本 | [通用版 DMG](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/CloudDock-1.1.1-mac-universal.dmg) | 打开 DMG，将 `CloudDock.app` 拖到「应用程序」，推出磁盘映像后从「应用程序」启动。Apple 芯片和 Intel 共用同一个安装包 |
-| Windows x64 | [便携版 EXE](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/CloudDock-1.1.1-win-x64.exe) | 双击 EXE。首次启动会解压到临时目录。便携版未签名，Windows 可能提示发布者未知 |
+| macOS 13 或更高版本 | [通用版 DMG](https://github.com/xiao8Git/oss-manager/releases/download/v1.5.0/CloudDock-1.5.0-mac-universal.dmg) | 打开 DMG，将 `CloudDock.app` 拖到「应用程序」，推出磁盘映像后从「应用程序」启动。Apple 芯片和 Intel 共用同一个安装包 |
+| Windows x64 | [便携版 EXE](https://github.com/xiao8Git/oss-manager/releases/download/v1.5.0/CloudDock-1.5.0-win-x64.exe) | 双击 EXE。首次启动会解压到临时目录。便携版未签名，Windows 可能提示发布者未知 |
+
+从旧版升级时，请先完成传输并退出应用，再手动安装一次 v1.5.0。此后有新的正式版时，可在应用内一键更新。
 
 **Mac 版已通过 Developer ID 签名和 Apple 公证。** 安装时请从 [GitHub Releases](https://github.com/xiao8Git/oss-manager/releases/latest) 下载正式版。GitHub Actions 的普通 Mac 测试包使用临时签名。
 
-[下载源码 ZIP](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/CloudDock-1.1.1-source.zip) · [下载 SHA256SUMS.txt](https://github.com/xiao8Git/oss-manager/releases/download/v1.1.1/SHA256SUMS.txt) · [核对下载文件](#核对下载文件) · [Code signing policy](#code-signing-policy) · [隐私政策与卸载](docs/privacy.md)
+[下载源码 ZIP](https://github.com/xiao8Git/oss-manager/releases/download/v1.5.0/CloudDock-1.5.0-source.zip) · [下载 SHA256SUMS.txt](https://github.com/xiao8Git/oss-manager/releases/download/v1.5.0/SHA256SUMS.txt) · [核对下载文件](#核对下载文件) · [Code signing policy](#code-signing-policy) · [隐私政策与卸载](docs/privacy.md)
 
 在 Mac 上，按 `⌘N` 新建连接，按 `⌘,` 打开偏好设置。点红色关闭按钮或按 `⌘W` 会隐藏窗口，传输和本次会话继续保留。点 Dock 图标或选择「窗口 → 显示主窗口」即可恢复。按 `⌘Q` 退出应用并结束会话。有任务正在传输时，应用会先询问是否退出。
 
 ### Code signing policy
 
-**v1.1.1 的 Windows 便携版未签名。** 项目正在申请 SignPath Foundation 开源项目签名服务。以下声明仅适用于发布说明中明确标为已通过该服务签名的 Windows 便携版 EXE。
+**v1.5.0 的 Windows 便携版未签名。** 项目正在申请 SignPath Foundation 开源项目签名服务。以下声明仅适用于发布说明中明确标为已通过该服务签名的 Windows 便携版 EXE。
 
 > Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
@@ -67,8 +69,6 @@ CloudDock 提供 macOS 通用版（Apple 芯片和 Intel）、Windows x64 便携
 - 读写都受云端权限和服务实现限制。只读模式由本机服务执行，限制当前连接的写入和删除。读取、下载、生成临时读取链接和复制到其他可写连接仍可使用。它不能替代云端 IAM 授权。
 
 ## 常用操作
-
-主分支的 1.5.0 构建新增[更新提醒和一键更新](#更新提醒和一键更新)，并支持[修改单个对象的内容类型](#修改对象内容类型)。可从 [GitHub Actions 主分支构建](https://github.com/xiao8Git/oss-manager/actions/workflows/build.yml?query=branch%3Amain) 下载测试包。上方的正式版下载仍指向 v1.1.1。
 
 | 操作 | 使用方法 |
 | --- | --- |
